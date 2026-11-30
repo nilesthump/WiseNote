@@ -70,7 +70,7 @@ export function MainSidebar({
                   key={page}
                   collision
                   burst
-                  onClick={() => onOpen(page)}
+                  onBurstEnd={() => onOpen(page)}
                 >
                   <span className="sidebar-symbol" aria-hidden="true">
                     {icon}
@@ -84,7 +84,7 @@ export function MainSidebar({
       ]}
       bottom={
         <DewContainer motion>
-          <DewButton collision burst onClick={() => onOpen("settings")}>
+          <DewButton collision burst onBurstEnd={() => onOpen("settings")}>
             <span className="sidebar-symbol" aria-hidden="true">
               ⚙
             </span>

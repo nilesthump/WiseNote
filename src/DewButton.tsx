@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { expandDew } from "./DewLayout";
+import { playDewBurst } from "./dewBurst";
 import "./window-shell.css";
 
 type DewProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -16,6 +18,7 @@ type DewProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   backgroundColor?: string;
   collision?: boolean;
   burst?: boolean;
+  onBurstEnd?: () => void;
 };
 
 export function DewButton({
@@ -25,6 +28,7 @@ export function DewButton({
   backgroundColor,
   collision = false,
   burst = false,
+  onBurstEnd,
   className = "",
   type = "button",
   style,
@@ -33,6 +37,8 @@ export function DewButton({
   ...props
 }: DewProps) {
   const [resting, setResting] = useState(false);
+  const animation = useRef<AbortController | null>(null);
+  useEffect(() => () => animation.current?.abort(), []);
   return (
     <button
       {...props}
@@ -45,22 +51,20 @@ export function DewButton({
         setResting(false);
         onPointerEnter?.(e);
       }}
-      onClick={(e) => {
-        if (burst) {
-          setResting(true);
-          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            e.currentTarget.animate(
-              [
-                { scale: "1.06", opacity: 1 },
-                { scale: "1.14", opacity: 0, offset: 0.32 },
-                { scale: "0.83", opacity: 0, offset: 0.33 },
-                { scale: "1", opacity: 1 },
-              ],
-              { duration: 410, easing: "ease-out" },
-            );
-          }
-        }
+      onClick={async (e) => {
+        if (animation.current) return;
+        const button = e.currentTarget;
         onClick?.(e);
+        if (!burst || e.defaultPrevented) return;
+        const controller = new AbortController();
+        animation.current = controller;
+        setResting(true);
+        try {
+          await playDewBurst(button, controller.signal);
+        } finally {
+          animation.current = null;
+          if (!controller.signal.aborted && button.isConnected) onBurstEnd?.();
+        }
       }}
     />
   );
@@ -96,7 +100,12 @@ export function DewContainer({
         ? container.clientWidth
         : container.clientHeight;
       const crossRoom = Math.min(crossStart, crossEnd - crossStart - crossSize);
-      const maxScale = Math.min(1.12, 1 + (2 * crossRoom) / (crossSize || 1));
+      // Buttons are wide and short. Fit each axis independently so side
+      // padding doesn't limit how far the active button can push its neighbours.
+      const crossScale = Math.max(
+        1,
+        Math.min(1.12, 1 + (2 * crossRoom) / (crossSize || 1)),
+      );
       const { scale, offsets } = expandDew(
         items.map((item) => ({
           start: vertical ? item.offsetTop : item.offsetLeft,
@@ -106,9 +115,12 @@ export function DewContainer({
         })),
         items.indexOf(active),
         vertical ? container.clientHeight : container.clientWidth,
-        maxScale,
+        1.46,
       );
-      active.style.setProperty("--dew-scale", String(scale));
+      active.style.setProperty(
+        "--dew-scale",
+        vertical ? `${crossScale} ${scale}` : `${scale} ${crossScale}`,
+      );
       items.forEach((item, i) => {
         const shift = offsets[i] + "px";
         item.style.setProperty(
