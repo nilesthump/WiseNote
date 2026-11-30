@@ -15,6 +15,8 @@ async function configureSettings() {
   mockIPC(
     (cmd, args) => {
       switch (cmd) {
+        case "get_model_settings":
+          return { baseUrl: "", model: "", keyStatus: "missing" };
         case "get_preferences":
           return structuredClone(state);
         case "import_language_pack":

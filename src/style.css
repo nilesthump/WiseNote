@@ -206,6 +206,13 @@ dialog::backdrop {
   padding: 0.65rem;
   max-width: 100%;
 }
+.model-setting {
+  display: grid;
+  gap: 0.45rem;
+}
+.model-setting button {
+  justify-self: start;
+}
 .calendar-date .day-badge {
   font:
     600 clamp(9px, 1.4cqw, 12px) / 1.3 "Segoe UI",

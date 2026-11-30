@@ -5,8 +5,27 @@ export const preferencesEnglish: Record<string, string> = {
   "语言包不是有效的 JSON 文件": "The language pack is not valid JSON.",
   "语言包已导入，可在界面语言中选择。":
     "Language pack installed. Select it under Interface language.",
-  "模型连接将在后续版本开放。":
-    "Model connections will be available in a future release.",
+  模型名称: "Model name",
+  "正在读取模型设置…": "Loading model settings…",
+  "无法解密已保存的密钥，请重新输入。":
+    "The saved API key could not be decrypted. Enter a new key.",
+  清除已保存的密钥: "Clear saved key",
+  模型设置格式无效: "Invalid model settings.",
+  "无法读取已保存的密钥，请重新填写":
+    "The saved key could not be read. Enter it again.",
+  "请输入含版本路径的 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段":
+    "Enter an HTTP or HTTPS URL with a version path. Remove credentials, query parameters and fragments.",
+  请先填写模型地址: "Enter a model endpoint first.",
+  "密钥不能包含空白、控制字符或非 ASCII 字符":
+    "The key must contain printable ASCII characters without spaces.",
+  未知的模型设置字段: "Unknown model setting.",
+  "密钥需要在 Windows 账户中读取与保存":
+    "Use a Windows account to read and save the API key.",
+  密钥数据过长: "The API key is too long.",
+  "无法使用当前 Windows 账户保护密钥":
+    "The current Windows account could not encrypt the API key.",
+  "无法使用当前 Windows 账户读取密钥，请重新填写":
+    "The current Windows account could not read the key. Enter it again.",
   "工作国家／地区": "Work country / region",
   日程时区: "Schedule time zone",
   "中国 · 北京": "China · Beijing",
