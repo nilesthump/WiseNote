@@ -7,4 +7,5 @@
 | [任务清单](tasks/README.md) | 领取任务并核对完成条件 |
 | [初始化证据](evidence/bootstrap.md) | 初始化的验证记录 |
 | [本地日志验收](evidence/log.md) | LOG 的存储、桌面操作及合入记录 |
+| [应用窗口与日历验收](evidence/calendar.md) | CAL 的跨月网格、独立窗口、露珠和主屏气泡 |
 | [当前进度](../progress/CURRENT.md) | 当前任务、交接与下一步 |

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { openPageWindow } from "./pageWindow";
 import type {
   JournalDraft,
   JournalEdit,
@@ -64,19 +64,11 @@ export async function openJournalWindow(
 ) {
   const params = new URLSearchParams({ view, entryDate });
   if (id !== undefined) params.set("id", String(id));
-  const win = new WebviewWindow(`journal-${crypto.randomUUID()}`, {
-    title: `${windowTitles[view]} · ${entryDate}`,
-    url: `index.html?${params}`,
-    width: 640,
-    height: 560,
-    minWidth: 360,
-    minHeight: 360,
-    decorations: false,
-  });
-  await new Promise<void>((resolve, reject) => {
-    win.once("tauri://created", () => resolve()).catch(reject);
-    win.once("tauri://error", (event) => reject(event.payload)).catch(reject);
-  });
+  await openPageWindow(
+    "journal",
+    `${windowTitles[view]} · ${entryDate}`,
+    params,
+  );
 }
 
 const journalChanges = new BroadcastChannel("wisenote-journal");
