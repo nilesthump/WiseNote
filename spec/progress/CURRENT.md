@@ -18,4 +18,4 @@ PLAN 日程已完成。[PR #4](https://github.com/nilesthump/WiseNote/pull/4) �
 
 [LLM 模型与传输](../26.12.0/evidence/llm.md) 由 [PR #8](https://github.com/nilesthump/WiseNote/pull/8) 交付，包含模型设置、DPAPI 密钥恢复、兼容端点调用、同周期请求合并、七路并发及输入输出限额。本地八项验证通过，含 36 项前端测试、32 项 Rust 测试及 Windows x64 NSIS 打包。后续任务为 [RPT 日／周／月报](../26.12.0/tasks/README.md)。
 
-[RPT 日／周／月报](../26.12.0/evidence/reports.md) 由本轮 dev → main PR 交付，包含按日历与选定时区取材、合并同周期生成请求、事务保存修订、独立窗口离线阅读，以及本轮指定的应用图标。下一项为 [SHIP 安装升级与发布](../26.12.0/tasks/README.md)，在 RPT 合并后领取。
+[RPT 日／周／月报](../26.12.0/evidence/reports.md) 由 [PR #9](https://github.com/nilesthump/WiseNote/pull/9) 交付，包含按日历与选定时区取材、合并同周期生成请求、事务保存修订、独立窗口离线阅读，以及本轮指定的应用图标。下一项为 [SHIP 安装升级与发布](../26.12.0/tasks/README.md)，在 RPT 合并后领取。
