@@ -1,0 +1,9 @@
+# 26.12.0 版本索引
+
+| 入口 | 用途 |
+| --- | --- |
+| [冻结需求](requirements/REQUIREMENTS.md) | 产品行为、审核意见与验收依据 |
+| [架构设计](architecture/DESIGN.md) · [当前冻结件](../architecture/v26.12.0-r2/ARCHITECTURE.md) | 实现约束、数据流与发布规则，含项目所有者确认的第 2 次修订 |
+| [任务清单](tasks/README.md) | 领取任务并核对完成条件 |
+| [初始化证据](evidence/bootstrap.md) | 初始化的验证记录 |
+| [当前进度](../progress/CURRENT.md) | 当前任务、交接与下一步 |
