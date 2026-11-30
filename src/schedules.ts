@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ScheduleDraft,
@@ -24,7 +25,13 @@ async function read<T>(
   try {
     return await invoke<T>(command, args);
   } catch (cause) {
-    throw new Error(`${operation}失败 · ${errorMessage(cause)}`, { cause });
+    throw new Error(
+      t("{operation}失败 · {error}", {
+        operation: t(operation),
+        error: errorMessage(cause),
+      }),
+      { cause },
+    );
   }
 }
 

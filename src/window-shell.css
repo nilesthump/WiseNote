@@ -188,7 +188,8 @@
   min-height: 36px;
   font-size: clamp(13px, 1.8vw, 16px);
   font-weight: 500;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .sidebar-symbol {
   display: inline-flex;

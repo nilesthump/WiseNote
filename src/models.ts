@@ -1,5 +1,40 @@
 // Generated from openapi.yaml. Run pnpm models after editing the contract.
 
+export interface Preferences {
+  country: string;
+  language: string;
+  packs: LanguagePack[];
+  zone: string;
+}
+
+export interface LanguagePack {
+  locale: string;
+  messages: { [key: string]: string };
+  name: string;
+}
+
+export interface CalendarQuery {
+  country: string;
+  end: string;
+  start: string;
+}
+
+export interface CalendarOverride {
+  country: string;
+  day: string;
+  status: string;
+}
+
+export interface CalendarDay {
+  country: string;
+  day: string;
+  dayKind: string;
+  effectiveKind: string;
+  label: string;
+  overrideStatus: string;
+  sourceVersion: string;
+}
+
 export interface AppInfo {
   name: string;
   version: string;

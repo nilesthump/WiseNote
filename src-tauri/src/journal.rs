@@ -1,8 +1,7 @@
-use crate::database::{Store, error};
+use crate::database::{Store, business_date, error};
 #[cfg(test)]
 use std::path::Path;
 
-use chrono::{Datelike, NaiveDate};
 use rusqlite::{Connection, Row, ToSql, TransactionBehavior, params};
 
 use crate::models::{
@@ -10,20 +9,8 @@ use crate::models::{
     StorageError,
 };
 
-fn validate_date(value: &str) -> Result<(), StorageError> {
-    if value.len() == 10
-        && value
-            .parse::<NaiveDate>()
-            .is_ok_and(|d| d.year() >= 1 && d.to_string() == value)
-    {
-        Ok(())
-    } else {
-        Err(error("输入", "请选择有效日期（YYYY-MM-DD）"))
-    }
-}
-
 fn validate_key(date: &str, id: i64) -> Result<(), StorageError> {
-    validate_date(date)?;
+    business_date(date)?;
     if id < 1 {
         return Err(error("输入", "日志 ID 必须为正整数"));
     }
@@ -59,7 +46,7 @@ fn find(connection: &Connection, date: &str, id: i64) -> rusqlite::Result<Journa
 
 impl Store {
     pub fn create(&mut self, request: JournalDraft) -> Result<JournalEntry, StorageError> {
-        validate_date(&request.entry_date)?;
+        business_date(&request.entry_date)?;
         let title = title_text(&request.title)?;
         let tx = self
             .connection
@@ -113,7 +100,7 @@ impl Store {
 
     pub fn list(&self, query: JournalQuery) -> Result<JournalPage, StorageError> {
         const PAGE_SIZE: usize = 10;
-        validate_date(&query.entry_date)?;
+        business_date(&query.entry_date)?;
         let fetch_limit = (PAGE_SIZE + 1) as i64;
         let mut bindings: Vec<&dyn ToSql> = vec![&query.entry_date, &query.search, &fetch_limit];
         let mut sql = String::from(
@@ -326,7 +313,7 @@ mod tests {
         let db = Connection::open(&file).unwrap();
         db.execute_batch("CREATE TABLE original(x); INSERT INTO original VALUES (42);")
             .unwrap();
-        for version in [0, 3] {
+        for version in [0, i64::from(i32::MAX)] {
             db.pragma_update(None, "user_version", version).unwrap();
             assert!(Store::open(&file).is_err());
             assert_eq!(

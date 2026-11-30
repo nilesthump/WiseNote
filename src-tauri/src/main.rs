@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod calendar;
+mod calendar_commands;
 mod database;
 mod journal;
 mod journal_commands;
 mod models;
+mod preferences;
 mod schedule;
 mod schedule_commands;
 
@@ -23,6 +26,12 @@ fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
 fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         get_app_info,
+        preferences::get_preferences,
+        preferences::set_region,
+        preferences::set_language,
+        preferences::import_language_pack,
+        calendar_commands::get_calendar_days,
+        calendar_commands::set_calendar_override,
         journal_commands::list_journal_entries,
         journal_commands::get_journal_entry,
         journal_commands::create_journal_entry,
@@ -40,6 +49,7 @@ fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
 fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
+            app.manage(preferences::SettingsFile(app.path().app_config_dir()?));
             let database = Database::new(app.path().app_local_data_dir()?);
             if let Err(error) = database.initialize() {
                 // Keep the application available. The next database operation retries opening the store.
@@ -140,6 +150,60 @@ mod tests {
         let error = invoke("get_journal_entry", key).err().unwrap();
         assert!(error["source"].is_string());
         assert!(error["message"].is_string());
+    }
+
+    #[test]
+    fn preference_and_calendar_commands_round_trip_through_tauri() {
+        use models::{CalendarDay, Preferences};
+        let dir = tempfile::tempdir().unwrap();
+        let app = commands(mock_builder())
+            .manage(preferences::SettingsFile(dir.path().into()))
+            .manage(Database::new(dir.path().into()))
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let call = |cmd: &str, args: &str| get_ipc_response(&window, request(cmd, args));
+        let read = || {
+            call("get_preferences", "{}")
+                .unwrap()
+                .deserialize::<Preferences>()
+                .unwrap()
+        };
+        assert_eq!(read().language, "zh-CN");
+        for (zone, country) in [
+            ("Asia/Tokyo", "JP"),
+            ("America/Denver", "US"),
+            ("Asia/Shanghai", "CN"),
+        ] {
+            call("set_region", &format!(r#"{{"zone":"{zone}"}}"#)).unwrap();
+            assert_eq!(read().country, country);
+            assert_eq!(read().zone, zone);
+        }
+        assert!(call("set_region", r#"{"zone":"unsupported"}"#).is_err());
+        assert!(call("set_language", r#"{"locale":"fr"}"#).is_err());
+        call(
+            "import_language_pack",
+            r#"{"pack":{"locale":"fr","name":"Français","messages":{"设置":"Paramètres"}}}"#,
+        )
+        .unwrap();
+        call("set_language", r#"{"locale":"fr"}"#).unwrap();
+        assert_eq!(read().language, "fr");
+        let query = r#"{"query":{"country":"CN","start":"2024-10-01","end":"2024-10-01"}}"#;
+        let days = || {
+            call("get_calendar_days", query)
+                .unwrap()
+                .deserialize::<Vec<CalendarDay>>()
+                .unwrap()
+        };
+        assert_eq!(days()[0].effective_kind, "holiday");
+        call(
+            "set_calendar_override",
+            r#"{"request":{"country":"CN","day":"2024-10-01","status":"workday"}}"#,
+        )
+        .unwrap();
+        assert_eq!(days()[0].effective_kind, "workday");
     }
 
     #[test]

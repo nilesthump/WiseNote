@@ -15,6 +15,14 @@ async function checkSidebar(reducedMotion) {
         openedDuringBurst ||= !!document.querySelector(".dew-burst-overlay");
       }
       if (cmd === "get_app_info") return { name: "WiseNote", version: "test" };
+      if (cmd === "get_preferences")
+        return {
+          country: "CN",
+          zone: "Asia/Shanghai",
+          language: "zh-CN",
+          packs: [],
+        };
+      if (cmd === "get_calendar_days") return [];
       if (cmd === "calendar_schedules") return [];
       return false;
     },

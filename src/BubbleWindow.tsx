@@ -8,9 +8,10 @@ export function BubbleWindow() {
   const [bursting, setBursting] = useState(false);
 
   useLayoutEffect(() => {
+    document.documentElement.lang = params.get("language") ?? "zh-CN";
     document.documentElement.classList.add("bubble-surface");
     return () => document.documentElement.classList.remove("bubble-surface");
-  }, []);
+  }, [params]);
 
   useEffect(() => {
     const win = getCurrentWindow();
@@ -58,7 +59,7 @@ export function BubbleWindow() {
       type="button"
       className={`desktop-bubble${bursting ? " bursting" : ""}`}
       onClick={() => setBursting(true)}
-      title="点击关闭提示"
+      title={params.get("dismiss") ?? "点击关闭提示"}
     >
       {params.get("text")}
     </button>

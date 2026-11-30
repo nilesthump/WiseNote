@@ -187,6 +187,44 @@ dialog h2 {
 dialog::backdrop {
   background: #193d343d;
 }
+.preferences-page fieldset,
+.day-status {
+  display: grid;
+  gap: 1rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.preferences-page select,
+.day-status select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #abc0b6;
+  border-radius: 0.7rem;
+  padding: 0.65rem;
+  max-width: 100%;
+}
+.calendar-date .day-badge {
+  font:
+    600 clamp(9px, 1.4cqw, 12px) / 1.3 "Segoe UI",
+    sans-serif;
+  padding: 0.12em 0.25em;
+  margin-inline-start: auto;
+  color: #784224;
+  background: #fff0dc;
+  border-radius: 0.3em;
+  overflow: hidden;
+}
+.day-badge[data-kind="workday"] {
+  color: #245b43;
+  background: #d9f1df;
+}
+.day-badge[data-kind="unknown"] {
+  color: #585b67;
+  background: #ebedf2;
+}
 .danger {
   color: #a02632;
 }

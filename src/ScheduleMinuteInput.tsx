@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Fragment } from "react";
 import { localInput, minuteFields, type MinuteFields } from "./scheduleRange";
 
@@ -26,7 +27,7 @@ export function ScheduleMinuteInput({
         <Fragment key={key}>
           <span aria-hidden="true">{separator}</span>
           <input
-            aria-label={title + label}
+            aria-label={t("{title}{field}", { title, field: t(label) })}
             aria-describedby="schedule-range-help"
             aria-invalid={!valid && !!fields[key]}
             className={key === "year" ? "year" : undefined}
@@ -50,7 +51,7 @@ export function ScheduleMinuteInput({
         <span aria-hidden="true">▦</span>
         <input
           type="datetime-local"
-          aria-label={title + "选择器"}
+          aria-label={t("{title}选择器", { title })}
           value={valid ? localInput(fields) : ""}
           onChange={(event) => onChange(minuteFields(event.target.value))}
           onClick={(event) => event.currentTarget.showPicker()}

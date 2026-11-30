@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { showBubble } from "./bubbles";
@@ -64,19 +65,19 @@ function ScheduleForm({
       if (entry) await schedules.update({ ...draft, id: entry.id });
       else await schedules.create(draft);
     } catch (cause) {
-      await announce(errorMessage(cause) + "，请重试");
+      await announce(t("{error}，请重试", { error: errorMessage(cause) }));
       setBusy(false);
       return;
     }
     // After commit, never offer another submit if notification or closing fails.
-    if (!(await announce(entry ? "成功修改日程" : "成功新增日程"))) {
-      setFeedback("日程已保存，请关闭窗口。");
+    if (!(await announce(t(entry ? "成功修改日程" : "成功新增日程")))) {
+      setFeedback(t("日程已保存，请关闭窗口。"));
       return;
     }
     try {
       await getCurrentWindow().close();
     } catch (cause) {
-      setFeedback("日程已保存，请关闭窗口。 " + errorMessage(cause));
+      setFeedback(t("日程已保存，请关闭窗口。") + " " + errorMessage(cause));
     }
   }
 
@@ -87,9 +88,9 @@ function ScheduleForm({
     try {
       await schedules.setCancelled(entry.id, !isCancelled);
       setIsCancelled(!isCancelled);
-      await announce(isCancelled ? "成功恢复日程" : "成功取消日程");
+      await announce(t(isCancelled ? "成功恢复日程" : "成功取消日程"));
     } catch (cause) {
-      await announce(errorMessage(cause) + "，请重试");
+      await announce(t("{error}，请重试", { error: errorMessage(cause) }));
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ function ScheduleForm({
     <form className="editor schedule-editor" onSubmit={submit}>
       <fieldset disabled={busy}>
         <label>
-          日程名称
+          {t("日程名称")}
           <input
             autoFocus
             value={name}
@@ -108,19 +109,19 @@ function ScheduleForm({
         </label>
         <div>
           <div className="schedule-time-heading">
-            <span>起止时间</span>
+            <span>{t("起止时间")}</span>
             <small>{zone}</small>
           </div>
           <div className="schedule-range">
             <ScheduleMinuteInput
-              title="开始时间"
+              title={t("开始时间")}
               fields={start}
               valid={checked.startsAt !== undefined}
               onChange={setStart}
             />
             <span aria-hidden="true">-</span>
             <ScheduleMinuteInput
-              title="结束时间"
+              title={t("结束时间")}
               fields={end}
               valid={checked.endsAt !== undefined}
               onChange={setEnd}
@@ -131,11 +132,11 @@ function ScheduleForm({
             id="schedule-range-help"
             aria-live="polite"
           >
-            {checked.message}
+            {t(checked.message)}
           </p>
         </div>
         <label>
-          日程概述（可选）
+          {t("日程概述（可选）")}
           <textarea
             rows={3}
             value={description}
@@ -148,19 +149,19 @@ function ScheduleForm({
             checked={countsAsOutput}
             onChange={(e) => setCountsAsOutput(e.target.checked)}
           />
-          计入工作产出
+          {t("计入工作产出")}
         </label>
         <div className="actions">
           <DewButton type="submit" disabled={!checked.range}>
-            {entry ? "提交更改" : "提交日程"}
+            {t(entry ? "提交更改" : "提交日程")}
           </DewButton>
           {entry && (
             <>
               <DewButton onClick={toggleCancellation}>
-                {isCancelled ? "恢复日程" : "取消日程"}
+                {t(isCancelled ? "恢复日程" : "取消日程")}
               </DewButton>
               <span className="schedule-saved-status" role="status">
-                {scheduleStatus({ endsAt: entry.endsAt, isCancelled }, now)}
+                {t(scheduleStatus({ endsAt: entry.endsAt, isCancelled }, now))}
               </span>
             </>
           )}
@@ -199,7 +200,7 @@ export function ScheduleEditor({ id, zone }: { id?: number; zone: string }) {
   return (
     <main className="journal-page">
       <div className="page-heading">
-        <h1>{id === undefined ? "新增日程" : "日程详情"}</h1>
+        <h1>{t(id === undefined ? "新增日程" : "日程详情")}</h1>
       </div>
       {id === undefined || entry ? (
         <ScheduleForm key={id} entry={entry} zone={zone} />
@@ -209,11 +210,11 @@ export function ScheduleEditor({ id, zone }: { id?: number; zone: string }) {
             {error}
           </p>
           <DewButton onClick={() => setAttempt((n) => n + 1)}>
-            重新读取
+            {t("重新读取")}
           </DewButton>
         </>
       ) : (
-        <p>正在读取日程…</p>
+        <p>{t("正在读取日程…")}</p>
       )}
     </main>
   );

@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppInfo } from "./models";
+import type { AppInfo, Preferences } from "./models";
+import { setLanguage } from "./i18n";
+import { savePreference, usePreferences } from "./preferences";
+import { Settings, SettingsSidebar, type SettingsTab } from "./Settings";
 import { Calendar, MonthPicker, openMonthPicker } from "./Calendar";
 import { BubbleWindow } from "./BubbleWindow";
+import { businessDate } from "./businessDate";
 import { showBubble } from "./bubbles";
 import { JournalDay } from "./JournalDay";
 import { JournalEditor } from "./JournalEditor";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { ScheduleList } from "./ScheduleList";
 import { errorMessage, onJournalChange } from "./journal";
-import { openPageWindow } from "./pageWindow";
+import { openPageWindow, translatedWindowTitle } from "./pageWindow";
 import { MainSidebar, WindowShell } from "./WindowShell";
 import "./style.css";
 
@@ -24,17 +28,21 @@ const pageTitles = {
 } as const;
 
 function Page({
-  zone,
+  preferences,
+  tab,
   onZoneChange,
 }: {
-  zone: string;
+  preferences: Preferences;
+  tab: SettingsTab;
   onZoneChange: (zone: string) => void;
 }) {
+  const { country, zone } = preferences;
+  const [editorZone] = useState(() => params.get("zone") ?? zone);
   switch (view) {
     case "months":
       return <MonthPicker />;
     case "day":
-      return <JournalDay entryDate={entryDate} />;
+      return <JournalDay entryDate={entryDate} country={country} />;
     case "edit":
     case "new":
       return (
@@ -44,39 +52,52 @@ function Page({
         />
       );
     case "new-schedule":
-      return <ScheduleEditor zone={zone} />;
+      return <ScheduleEditor zone={editorZone} />;
     case "schedule":
-      return <ScheduleEditor zone={zone} id={Number(params.get("id"))} />;
+      return <ScheduleEditor zone={editorZone} id={Number(params.get("id"))} />;
     case "schedules":
       return <ScheduleList zone={zone} />;
     case "settings":
-      return (
-        <main className="journal-page page-heading">
-          <h1>{pageTitles[view]}</h1>
-          <p>此开发版本尚未开放偏好设置。</p>
-        </main>
-      );
+      return <Settings preferences={preferences} tab={tab} />;
     default:
-      return <Calendar zone={zone} onZoneChange={onZoneChange} />;
+      return (
+        <Calendar country={country} zone={zone} onZoneChange={onZoneChange} />
+      );
   }
 }
 
 function App() {
-  const [zone, setZone] = useState(
-    () =>
-      params.get("zone") ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+  const { preferences, error } = usePreferences();
+  if (!preferences) return null;
+  setLanguage(
+    preferences.language,
+    preferences.packs.find((p) => p.locale === preferences.language)?.messages,
   );
+  return <AppContents preferences={preferences} settingsError={error} />;
+}
+
+function AppContents({
+  preferences,
+  settingsError,
+}: {
+  preferences: Preferences;
+  settingsError: string;
+}) {
+  const { zone } = preferences;
+  const [tab, setTab] = useState<SettingsTab>("常规");
   useEffect(() => {
-    if (view !== "schedules") return;
-    const channel = new BroadcastChannel("wisenote-schedule-zone");
-    channel.onmessage = (event) => setZone(event.data);
-    return () => channel.close();
-  }, []);
-  function changeZone(selected: string) {
-    setZone(selected);
-    const channel = new BroadcastChannel("wisenote-schedule-zone");
-    channel.postMessage(selected);
-    channel.close();
+    document.documentElement.lang = preferences.language;
+    document.title = translatedWindowTitle(
+      params.get("title") ?? "智记 · WiseNote",
+    );
+  }, [preferences]);
+  async function changeZone(selected: string) {
+    setFeedback("");
+    try {
+      await savePreference("set_region", { zone: selected });
+    } catch (cause) {
+      setFeedback(errorMessage(cause));
+    }
   }
   const [info, setInfo] = useState<AppInfo>();
   const [feedback, setFeedback] = useState("");
@@ -96,7 +117,11 @@ function App() {
   async function openSidebarPage(page: keyof typeof pageTitles | "reports") {
     setFeedback("");
     try {
-      if (page === "reports") await openMonthPicker("reports");
+      if (page === "reports")
+        await openMonthPicker(
+          "reports",
+          businessDate(new Date(), zone).slice(0, 7),
+        );
       else
         await openPageWindow(
           "page",
@@ -110,16 +135,24 @@ function App() {
 
   return (
     <WindowShell
-      title={params.get("title") ?? document.title}
-      leftSidebar={!view && <MainSidebar onOpen={openSidebarPage} />}
+      title={translatedWindowTitle(params.get("title") ?? "智记 · WiseNote")}
+      leftSidebar={
+        view === "settings" ? (
+          <SettingsSidebar tab={tab} select={setTab} />
+        ) : (
+          !view && <MainSidebar onOpen={openSidebarPage} />
+        )
+      }
       footer={
         <footer>
           <span>{info ? `${info.name} · ${info.version}` : "WiseNote"}</span>
-          {feedback && <span role="status">{feedback}</span>}
+          {(feedback || settingsError) && (
+            <span role="status">{feedback || settingsError}</span>
+          )}
         </footer>
       }
     >
-      <Page zone={zone} onZoneChange={changeZone} />
+      <Page preferences={preferences} tab={tab} onZoneChange={changeZone} />
     </WindowShell>
   );
 }

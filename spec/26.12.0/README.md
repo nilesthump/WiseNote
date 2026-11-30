@@ -9,4 +9,5 @@
 | [本地日志验收](evidence/log.md) | LOG 的存储、桌面操作及合入记录 |
 | [应用窗口与日历验收](evidence/calendar.md) | CAL 的跨月网格、独立窗口、露珠和主屏气泡 |
 | [日程验收](evidence/schedule.md) | PLAN 的持久化、搜索分页、跨日显示、时区及桌面操作 |
+| [常规设置与日历验收](evidence/preferences.md) | PREF 的地区、离线日历来源、手工覆盖与本地语言包格式 |
 | [当前进度](../progress/CURRENT.md) | 当前任务、交接与下一步 |

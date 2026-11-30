@@ -258,6 +258,127 @@ paths:
                 }
         default:
           $ref: "#/components/responses/Error"
+  /get_preferences:
+    get:
+      operationId: get_preferences
+      description: 读取用户常规设置及语言包
+      responses:
+        "200":
+          description: 读取用户常规设置及语言包
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default:
+          $ref: "#/components/responses/Error"
+  /set_region:
+    post:
+      operationId: set_region
+      description: 保存工作地区和时区
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zone]
+              properties:
+                zone: { type: string }
+      responses:
+        "200":
+          description: 保存工作地区和时区
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default:
+          $ref: "#/components/responses/Error"
+  /set_language:
+    post:
+      operationId: set_language
+      description: 切换界面语言
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale]
+              properties:
+                locale: { type: string }
+      responses:
+        "200":
+          description: 切换界面语言
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default:
+          $ref: "#/components/responses/Error"
+  /import_language_pack:
+    post:
+      operationId: import_language_pack
+      description: 安装本地语言包
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack]
+              properties:
+                pack: { $ref: "#/components/schemas/LanguagePack" }
+      responses:
+        "200":
+          description: 安装本地语言包
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preferences" }
+        default:
+          $ref: "#/components/responses/Error"
+  /get_calendar_days:
+    post:
+      operationId: get_calendar_days
+      description: 获取起止日期间的国家日历和有效分类
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { $ref: "#/components/schemas/CalendarQuery" }
+      responses:
+        "200":
+          description: 获取起止日期间的国家日历和有效分类
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/CalendarDay" },
+                }
+        default:
+          $ref: "#/components/responses/Error"
+  /set_calendar_override:
+    post:
+      operationId: set_calendar_override
+      description: 保存或撤销该国家和日期的覆盖
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/CalendarOverride" }
+      responses:
+        "200":
+          description: 保存或撤销该国家和日期的覆盖
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarDay" }
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Entry:
@@ -273,6 +394,61 @@ components:
           schema:
             $ref: "#/components/schemas/StorageError"
   schemas:
+    Preferences:
+      type: object
+      additionalProperties: false
+      required: [country, zone, language, packs]
+      properties:
+        country: { type: string }
+        zone: { type: string }
+        language: { type: string }
+        packs:
+          { type: array, items: { $ref: "#/components/schemas/LanguagePack" } }
+    LanguagePack:
+      type: object
+      additionalProperties: false
+      required: [locale, name, messages]
+      properties:
+        locale: { type: string }
+        name: { type: string }
+        messages: { type: object, additionalProperties: { type: string } }
+    CalendarQuery:
+      type: object
+      additionalProperties: false
+      required: [country, start, end]
+      properties:
+        country: { type: string }
+        start: { type: string }
+        end: { type: string }
+    CalendarOverride:
+      type: object
+      additionalProperties: false
+      required: [country, day, status]
+      properties:
+        country: { type: string }
+        day: { type: string }
+        status: { type: string }
+    CalendarDay:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          country,
+          day,
+          dayKind,
+          effectiveKind,
+          label,
+          sourceVersion,
+          overrideStatus,
+        ]
+      properties:
+        country: { type: string }
+        day: { type: string }
+        dayKind: { type: string }
+        effectiveKind: { type: string }
+        label: { type: string }
+        sourceVersion: { type: string }
+        overrideStatus: { type: string }
     AppInfo:
       type: object
       additionalProperties: false

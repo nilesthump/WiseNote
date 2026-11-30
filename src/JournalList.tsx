@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import type { JournalPage, JournalQuery, JournalSummary } from "./models";
 import { errorMessage, journal } from "./journal";
@@ -64,7 +65,7 @@ export function JournalList({
               </button>
               <button
                 className="remove"
-                aria-label={`删除“${entry.title}”`}
+                aria-label={t("删除“{title}”", { title: entry.title })}
                 onClick={() => onDelete(entry)}
               >
                 ×
@@ -74,16 +75,16 @@ export function JournalList({
         </ul>
       )}
       {loading ? (
-        <p role="status">正在读取日志…</p>
+        <p role="status">{t("正在读取日志…")}</p>
       ) : error ? (
         <div className="feedback error">
           <p role="alert">{error}</p>
           <button className="action" onClick={() => setAttempt((n) => n + 1)}>
-            重新读取
+            {t("重新读取")}
           </button>
         </div>
       ) : !last ? (
-        <p className="empty">{search ? "没有匹配的日志" : "当日暂无日志"}</p>
+        <p className="empty">{t(search ? "没有匹配的日志" : "当日暂无日志")}</p>
       ) : (
         page.hasMore && (
           <button
@@ -92,7 +93,7 @@ export function JournalList({
               setBefore({ createdAt: last.createdAt, id: last.id })
             }
           >
-            显示更多
+            {t("显示更多")}
           </button>
         )
       )}

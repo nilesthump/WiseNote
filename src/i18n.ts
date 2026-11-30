@@ -1,0 +1,167 @@
+import { preferencesEnglish } from "./preferencesEnglish.ts";
+
+// The Simplified Chinese UI copy is also the stable key in local JSON packs.
+export const english: Readonly<Record<string, string>> = {
+  ...preferencesEnglish,
+  智记: "WiseNote",
+  "智记 · WiseNote": "WiseNote",
+  智记提示: "WiseNote notification",
+  点击关闭提示: "Dismiss notification",
+  无法定位桌面主屏幕: "Could not locate the primary display",
+  "请在桌面应用中打开独立窗口。": "Open this window in the desktop app.",
+  最小化: "Minimize",
+  最大化: "Maximize",
+  还原: "Restore",
+  关闭: "Close",
+  窗口控制: "Window controls",
+  "窗口操作失败 · {error}": "Window operation failed · {error}",
+  主导航: "Main navigation",
+  新增日程: "New event",
+  查看日程: "Events",
+  查看月报: "Monthly reports",
+  设置: "Settings",
+  年历: "Year calendar",
+  日历: "Calendar",
+  "{month} 日历": "Calendar for {month}",
+  上一个月: "Previous month",
+  下一个月: "Next month",
+  上一年: "Previous year",
+  下一年: "Next year",
+  选择月份: "Choose month",
+  选择年份: "Choose year",
+  周报: "Weekly report",
+  月报: "Monthly report",
+  生成周报: "Generate weekly report",
+  生成月报: "Generate monthly report",
+  报告生成功能待开放: "Report generation will be available in a later version",
+  日程详情: "Event details",
+  "日程详情 · {name}": "Event details · {name}",
+  年份: "Year",
+  确定: "OK",
+  取消: "Cancel",
+  日期详情: "Day details",
+  "删除这条日志？": "Delete this journal entry?",
+  确认删除: "Delete",
+  已删除日志: "Entry deleted",
+  搜索日志: "Search entries",
+  搜索标题或正文: "Search title or body",
+  新增日志: "New entry",
+  此开发版本尚未开放报告生成:
+    "Report generation will be available in a later version",
+  生成日报: "Generate daily report",
+  日志详情: "Entry details",
+  成功新增日志: "Entry created",
+  已保存更改: "Changes saved",
+  "日志已保存，请关闭窗口。 {error}":
+    "Entry saved. Please close this window. {error}",
+  重新读取: "Reload",
+  "正在读取日志…": "Loading entries…",
+  日志标题: "Entry title",
+  "正文（可选）": "Body (optional)",
+  "正在保存…": "Saving…",
+  提交日志: "Save entry",
+  提交更改: "Save changes",
+  "删除“{title}”": "Delete “{title}”",
+  没有匹配的日志: "No matching entries",
+  当日暂无日志: "No entries for this day",
+  显示更多: "Show more",
+  日程名称不能为空: "Enter an event name",
+  "{error}，请重试": "{error}. Please try again",
+  成功修改日程: "Event updated",
+  成功新增日程: "Event created",
+  "日程已保存，请关闭窗口。": "Event saved. Please close this window.",
+  成功恢复日程: "Event restored",
+  成功取消日程: "Event cancelled",
+  日程名称: "Event name",
+  起止时间: "Start and end",
+  开始时间: "Start time",
+  结束时间: "End time",
+  "日程概述（可选）": "Description (optional)",
+  计入工作产出: "Include in work output",
+  提交日程: "Save event",
+  恢复日程: "Restore event",
+  取消日程: "Cancel event",
+  "正在读取日程…": "Loading events…",
+  没有匹配的日程: "No matching events",
+  搜索日程: "Search events",
+  名称或概述: "Name or description",
+  起始日期: "Start date",
+  结束日期: "End date",
+  结束日期须在起始日期当天或之后: "End date must be on or after the start date",
+  年: "year",
+  月: "month",
+  日: "day",
+  时: "hour",
+  分: "minute",
+  "{title}{field}": "{title} ({field})",
+  "{title}选择器": "{title} picker",
+  "请填写完整的开始和结束时间。": "Enter both the start and end times.",
+  "开始时间无效，请检查日期和当地时间。":
+    "Invalid start time. Check the date and local time.",
+  "结束时间无效，请检查日期和当地时间。":
+    "Invalid end time. Check the date and local time.",
+  "开始时间须早于结束时间。": "Start time must be before end time.",
+  已取消: "Cancelled",
+  已结束: "Ended",
+  正常: "Scheduled",
+  "{operation}失败 · {error}": "{operation} failed · {error}",
+  查询日志列表: "Search entries",
+  读取日志: "Read entry",
+  修改日志: "Update entry",
+  删除日志: "Delete entry",
+  读取日程: "Read event",
+  修改日程: "Update event",
+  查询日程列表: "Search events",
+  读取日历日程: "Load calendar events",
+  输入: "Input",
+  日志标题不能为空: "Enter an entry title",
+  "日志 ID 必须为正整数": "The entry ID must be a positive integer",
+  "请选择有效日期（YYYY-MM-DD）": "Choose a valid date (YYYY-MM-DD)",
+  所选记录已不存在: "The selected record no longer exists",
+  无法识别已有数据库版本: "Unrecognized database version",
+};
+
+let locale = "zh-CN";
+let messages: Readonly<Record<string, string>> = {};
+const formats = {
+  weekday: { weekday: "long" },
+  shortWeekday: { weekday: "short" },
+  month: { month: "short" },
+} as const;
+const formatters = new Map<keyof typeof formats, Intl.DateTimeFormat>();
+
+export function setLanguage(
+  selected: string,
+  imported?: Readonly<Record<string, string>>,
+) {
+  if (selected !== locale) formatters.clear();
+  locale = selected;
+  messages = selected === "en" ? english : (imported ?? {});
+}
+
+export function t(key: string, values?: Record<string, string | number>) {
+  const message = Object.hasOwn(messages, key) ? messages[key] : key;
+  if (!values) return message;
+  return message.replace(/\{(\w+)\}/g, (token, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : token,
+  );
+}
+
+export function calendarLabel(date: Date, style: keyof typeof formats) {
+  let formatter = formatters.get(style);
+  if (!formatter) {
+    const options = {
+      ...formats[style],
+      calendar: "gregory",
+      timeZone: "UTC",
+    };
+    try {
+      formatter = new Intl.DateTimeFormat([locale, "zh-CN"], options);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      formatter = new Intl.DateTimeFormat("zh-CN", options);
+    }
+    formatters.set(style, formatter);
+  }
+  return formatter.format(date);
+}

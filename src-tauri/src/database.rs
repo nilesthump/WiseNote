@@ -1,4 +1,5 @@
 use crate::models::StorageError;
+use chrono::{Datelike, NaiveDate};
 use rusqlite::{Connection, TransactionBehavior};
 use std::{
     fs,
@@ -38,6 +39,30 @@ const SCHEDULE_SCHEMA: &str = "
     PRAGMA user_version = 2;
 ";
 
+const CALENDAR_SCHEMA: &str = "
+    CREATE TABLE calendar_year (
+        country TEXT NOT NULL,
+        year INTEGER NOT NULL,
+        source_version TEXT NOT NULL,
+        PRIMARY KEY (country, year)
+    ) STRICT;
+    CREATE TABLE calendar_day (
+        country TEXT NOT NULL,
+        day TEXT NOT NULL,
+        day_kind TEXT NOT NULL CHECK(day_kind IN ('ordinary','holiday','workday')),
+        label TEXT NOT NULL,
+        source_version TEXT NOT NULL,
+        PRIMARY KEY (country, day)
+    ) STRICT;
+    CREATE TABLE calendar_day_override (
+        country TEXT NOT NULL,
+        day TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('holiday','workday')),
+        PRIMARY KEY (country, day)
+    ) STRICT;
+    PRAGMA user_version = 3;
+";
+
 pub struct Store {
     pub(crate) connection: Connection,
 }
@@ -47,6 +72,14 @@ pub(crate) fn error(source: &str, message: impl Into<String>) -> StorageError {
         source: source.into(),
         message: message.into(),
     }
+}
+
+pub(crate) fn business_date(value: &str) -> Result<NaiveDate, StorageError> {
+    value
+        .parse::<NaiveDate>()
+        .ok()
+        .filter(|d| value.len() == 10 && d.year() >= 1 && d.to_string() == value)
+        .ok_or_else(|| error("输入", "请选择有效日期（YYYY-MM-DD）"))
 }
 
 impl From<rusqlite::Error> for StorageError {
@@ -96,9 +129,9 @@ impl Database {
     }
 }
 
-fn backup_version_one(path: &Path) -> Result<(), StorageError> {
+fn backup_before_upgrade(path: &Path, version: i64) -> Result<(), StorageError> {
     let backup = tempfile::Builder::new()
-        .prefix("wisenote-v1-")
+        .prefix(&format!("wisenote-v{version}-"))
         .suffix(".sqlite3")
         .tempfile_in(path.parent().unwrap_or(Path::new(".")))
         .map_err(|e| error("filesystem", format!("创建升级备份失败：{e}")))?
@@ -117,13 +150,8 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     match version {
-        2 => (),
-        1 => {
-            // An immediate transaction blocks other writers while we snapshot
-            // committed v1 data through a separate read connection.
-            backup_version_one(path)?;
-            tx.execute_batch(SCHEDULE_SCHEMA)?;
-        }
+        3 => return Ok(()),
+        1 | 2 => backup_before_upgrade(path, version)?,
         0 => {
             // Version zero is only the initial, empty database. Never adopt unknown data.
             let populated: bool =
@@ -134,10 +162,14 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
                 return Err(error("SQLite", "无法识别已有数据库版本"));
             }
             tx.execute_batch(INITIAL_SCHEMA)?;
-            tx.execute_batch(SCHEDULE_SCHEMA)?;
         }
         _ => return Err(error("SQLite", format!("此版本不支持数据库版本 {version}"))),
     }
+    if version < 2 {
+        tx.execute_batch(SCHEDULE_SCHEMA)?;
+    }
+    tx.execute_batch(CALENDAR_SCHEMA)?;
+    tx.execute_batch(include_str!("../data/calendar.sql"))?;
     tx.commit()?;
     Ok(())
 }
@@ -170,7 +202,7 @@ mod tests {
             .filter(|f| f.file_name().to_string_lossy().starts_with("wisenote-v1-"));
         let backup = Connection::open(backups.next().unwrap().path()).unwrap();
         assert!(backups.next().is_none());
-        for (conn, version) in [(&db, 2), (&backup, 1)] {
+        for (conn, version) in [(&db, 3), (&backup, 1)] {
             assert_eq!(
                 conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                     .unwrap(),
@@ -183,6 +215,36 @@ mod tests {
                 "旧库内容"
             );
         }
+    }
+
+    #[test]
+    fn version_two_schedule_survives_calendar_migration_and_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("wisenote.sqlite3");
+        let db = Connection::open(&file).unwrap();
+        db.execute_batch(INITIAL_SCHEMA).unwrap();
+        db.execute_batch(SCHEDULE_SCHEMA).unwrap();
+        db.execute_batch("INSERT INTO schedule(name,starts_at,ends_at,description,counts_as_output) VALUES ('交接', 10, 20, '', 1)").unwrap();
+        let store = Store::open(&file).unwrap();
+        assert_eq!(store.get_schedule(1).unwrap().name, "交接");
+        let backup = fs::read_dir(dir.path())
+            .unwrap()
+            .map(Result::unwrap)
+            .find(|f| f.file_name().to_string_lossy().starts_with("wisenote-v2-"))
+            .unwrap();
+        let snapshot = Connection::open(backup.path()).unwrap();
+        assert_eq!(
+            snapshot
+                .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            snapshot
+                .query_row("SELECT name FROM schedule", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "交接"
+        );
     }
 
     #[test]

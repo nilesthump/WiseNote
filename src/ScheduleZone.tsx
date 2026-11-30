@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 const regions: Record<string, string> = {
   "Asia/Shanghai": "中国 · 北京",
   "Asia/Tokyo": "日本 · 东京",
@@ -13,18 +15,20 @@ const regions: Record<string, string> = {
 export function ScheduleZone({
   zone,
   onChange,
+  settings = false,
 }: {
   zone: string;
   onChange: (zone: string) => void;
+  settings?: boolean;
 }) {
   return (
     <label className="schedule-zone">
-      日程时区
+      {t(settings ? "工作国家／地区" : "日程时区")}
       <select value={zone} onChange={(event) => onChange(event.target.value)}>
         {!Object.hasOwn(regions, zone) && <option>{zone}</option>}
         {Object.entries(regions).map(([value, label]) => (
           <option key={value} value={value}>
-            {label}
+            {t(label)}
           </option>
         ))}
       </select>
