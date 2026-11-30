@@ -56,7 +56,9 @@ export function testInEdge(name, check, { reducedMotion = false } = {}) {
       const { stdout } = await promisify(execFile)(
         edge,
         [
-          ...(reducedMotion ? ["--force-prefers-reduced-motion"] : []),
+          reducedMotion
+            ? "--force-prefers-reduced-motion"
+            : "--force-prefers-no-reduced-motion",
           "--headless",
           "--disable-gpu",
           "--no-first-run",

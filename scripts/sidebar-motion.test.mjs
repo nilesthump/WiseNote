@@ -5,13 +5,7 @@ async function checkSidebar(reducedMotion) {
     await import("/node_modules/@tauri-apps/api/mocks.js");
   mockWindows("main");
   window.isTauri = true;
-  // Run the full interaction even on a host configured for reduced motion.
   const motion = "(prefers-reduced-motion: reduce)";
-  if (!reducedMotion && matchMedia(motion).matches) {
-    const queryMedia = window.matchMedia.bind(window);
-    window.matchMedia = (query) =>
-      queryMedia(query === motion ? "not all" : query);
-  }
   const opened = [];
   let openedDuringBurst = false;
   mockIPC(
@@ -53,7 +47,8 @@ async function checkSidebar(reducedMotion) {
     });
   const original = positions();
   middle.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-  await delay(350);
+  for (let i = 0; i < 80 && !first.style.getPropertyValue("--dew-shift"); i++)
+    await delay(25);
   const hovered = positions();
   const issues = [];
   if (original[0] - hovered[0] < 4 || hovered[1] - original[1] < 4) {
@@ -71,7 +66,8 @@ async function checkSidebar(reducedMotion) {
       relatedTarget: document.body,
     }),
   );
-  await delay(400);
+  for (let i = 0; i < 80 && first.style.getPropertyValue("--dew-shift"); i++)
+    await delay(25);
   if (positions().some((top, i) => Math.abs(top - original[i]) > 1))
     issues.push("Neighbour positions did not reset on exit");
 
