@@ -1,0 +1,265 @@
+{
+  "identity": "WiseNote",
+  "title": "智记桌面应用 · 需求与架构基线",
+  "requirements": [
+    "交付 Windows 个人日志、日程和日／周／月报。各任务的输入、页面行为和验收用例以 spec/26.12.0/requirements/REQUIREMENTS.md 为准。",
+    "首版产品包含已审页面与露珠动效，初始化先交付可启动的技术骨架、项目治理和验证入口。"
+  ],
+  "constraints": [
+    "同一工作目录，只保留 main 和 dev。每个会话领取一项任务，按功能点提交，一次 PR 合入。",
+    "同一调用链中，每个属性由一个职责校验。成功的持久化提交驱动窗口的完成反馈。"
+  ],
+  "externalDependencies": [
+    "Windows、WebView2、用户配置的兼容模型端点、已公布的国家日历和 GitHub Actions。"
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "status": "accepted",
+      "text": "SQLite 持有业务记录；日志以日期和按日自增 ID 定位。个人覆盖可指定工作日或假日。",
+      "nodeIds": [
+        "client.stack",
+        "concern.persistence",
+        "concern.transactions"
+      ]
+    },
+    {
+      "id": "D2",
+      "status": "accepted",
+      "text": "日报取基础素材，周报和月报按日历区间选用下级报告并逐层回退；模型直接生成 HTML。",
+      "nodeIds": [
+        "dataflow",
+        "contracts"
+      ]
+    },
+    {
+      "id": "D3",
+      "status": "accepted",
+      "text": "Windows 10/11 x64 使用当前用户 NSIS 安装包，在版本验收后由已通过检查的 main 提交打标签发布。",
+      "nodeIds": [
+        "delivery",
+        "concern.release"
+      ]
+    }
+  ],
+  "openQuestions": [],
+  "sections": [
+    {
+      "title": "窗口与本地命令",
+      "content": "React/TypeScript 管理页面、表单、列表、日历和动效。各页面使用独立的 Tauri 窗口，共享应用级设置与报告任务状态。全局气泡控制器独立于表单窗口，定位桌面主屏幕。OpenAPI 文件描述 IPC 的请求、结果和结构化业务错误，生成 TS 与 Rust 模型。Rust 管理持久化与外部请求。可恢复错误保留操作和来源并在发起操作的窗口显示一次；实现缺陷按致命错误策略终止。用户输入中的每项业务规则交给单一职责执行，中间层传递已有结果；数据库主键和事务维护数据完整性。",
+      "nodeIds": [
+        "components",
+        "gui",
+        "contracts"
+      ],
+      "id": "ARCH-001"
+    },
+    {
+      "title": "本地数据和配置",
+      "content": "journal_entry　主键 (entry_date, id)，title、body、created_at、updated_at　id 在同一日期内自动递增，不同日期可重复。分配 ID 与插入在同一写事务中完成。增删改和读取详情始终携带日期与 ID。\nschedule　id、name、starts_at、ends_at、description、is_cancelled、counts_as_output　仅取消位持久化；正常／结束由当前时间和结束点派生。工作产出标识来自用户显式选择。无 updated_at。\ncalendar_day　主键 (country, day)，day_kind、label、source_version　按国家和年份记录有出处的日期分类；尚未公布与缺失均可区分于普通日。\ncalendar_day_override　主键 (country, day)，status 为工作日或假日　手工设置优先。恢复默认时删除覆盖记录，不触及日志。\nreport　主键 (kind, period_start)，html、generated_at、revision；另随结果记录选材时的国家／地区时区、截止日与实际覆盖素材日期　日／周／月起始键分别是业务日期、周日、月首；成功后将内容与覆盖信息一并原子替换，读取保持最近的成功版本。\n\n业务日期以 YYYY-MM-DD 表示。日程及审计时间戳统一存 UTC，显示、用户输入和日报分组依据所选国家／地区的时间规则。美国等多时区地区需依据具体地区时区计算当地零点，遇夏令时按该日规则换算；区域到时区的具体配置属于日历实现任务。当地单日可见范围为 00:00:00–23:59:59，查询可使用两个相邻当地零点表示该范围，避免在相邻两天重复计数。\n\n每个 Windows 用户拥有自己的 SQLite 数据库和 TOML。SQLite 升级用 user_version 标识，迁移前备份，失败回滚。Rust 用 DPAPI 保护 API key，将 TOML 写入临时文件后整体替换；界面读取掩码／配置状态。读取失败时本地记录仍可使用，允许用户重新配置密钥。",
+      "nodeIds": [
+        "client.stack",
+        "concern.persistence",
+        "concern.configuration"
+      ],
+      "id": "ARCH-002"
+    },
+    {
+      "title": "报告选材与生成",
+      "content": "1. Rust 在一致的快照中取得报告类型、地区、语言、目标周期、截止日与素材。截止日取生成日与周期结束日中的较早者。手工工作日／假日覆盖国家日历，法定休假默认排除；数据缺失时指出受影响日期并提供手工标记入口。\n2. 每个有效日优先使用日报，无日报时可取日志和用户标为产出的有效日程。生成日报自身直接用基础素材。生成周报逐日选择。生成月报时，完整落在本月的周优先使用已有周报，周报实际未覆盖的有效日期再逐日补取。例如一份生成于周四的周报覆盖周日至周四，月末仍须补取周五、周六。跨月周始终只按本月日期逐日选择。对相同来源去重，空素材不发请求。取数时核对下级快照的生成地区、截止日与覆盖日期；切换地区导致业务日期口径变化，或新设的假日使快照夹带本次必须排除的日期时，保留旧版供独立查看，本次汇总回退到符合当前规则的较细素材。缺少可核验覆盖信息时同样逐日回退。\n3. 取数完成后结束读事务，再访问所配模型；只发送相应的报告内容、日期、合格工作产出及 prompt。提示包含自带 TSX 控件名称与描述，接收模型直接生成的 HTML。输入上限 512K tokens，输出上限 256K tokens，并处理端点自身限制；输入超限、输出截断、超时、限流或返回内容不可用时保留已生成版本。\n4. 按 (kind, period_start) 跨窗口合并并发请求。所有实际模型请求共享上限七的队列。关闭选择页面后任务继续；退出应用结束未完成任务，用户可手工重试。只有 SQLite 成功提交新 HTML、生成时间和修订号后才通知窗口。已打开同一报告时用户决定何时刷新。\n5. 报告 HTML 属于不受信任的模型输出。报告阅读视图与有本地命令权限的主应用隔离，禁用远程脚本、外部资源及本地命令访问；折叠等交互可由原生 HTML 或受控的内置控件提供。模型返回内容不作为可执行 TSX 编译。报告离线可读，查看已有报告不需要模型密钥。",
+      "nodeIds": [
+        "dataflow",
+        "contracts",
+        "concern.consistency"
+      ],
+      "id": "ARCH-003"
+    },
+    {
+      "title": "发布与运维",
+      "content": "由单工作区内的 dev 分支实现任务，按单功能点提交，一项任务对应一次合并到受保护 main 的 PR。本地和 Windows CI 执行同一验证入口；测试使用固定 LLM 响应。版本标签指向已通过检查的 main 提交，构建 NSIS 用户安装包和校验文件；构建、版本或资产校验失败时止于上传前。升级时用户数据留在应用数据目录，已公开资产需要修正时递增版本。每项任务在用例、CI、PR 合并与进度交接证据齐备后收尾。",
+      "nodeIds": [
+        "delivery",
+        "constraints",
+        "concern.release"
+      ],
+      "id": "ARCH-004"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "report-flow",
+      "source": "@startuml\ntitle Report generation\nactor User\nparticipant \"Calendar window\" as UI\nparticipant \"Rust / Tauri\" as Core\ndatabase SQLite as DB\nparticipant \"Configured model\" as LLM\nUser -> UI : Generate report\nUI -> Core : Period and report type\nCore -> DB : Read eligible material in one snapshot\nDB --> Core : Reports, journal entries and selected schedules\nCore -> LLM : Selected material and UI vocabulary\nalt Complete HTML\n  LLM --> Core : HTML\n  Core -> DB : Commit HTML and revision\n  Core --> UI : New revision available\nelse Failure\n  Core --> UI : Explain error; previous revision stays readable\nend\n@enduml",
+      "sectionIds": [
+        "ARCH-003"
+      ]
+    }
+  ],
+  "concerns": [
+    {
+      "name": "transport",
+      "applicable": true,
+      "reason": "本地通过 Tauri IPC 传递命令，Rust 请求已配置的远程模型端点。"
+    },
+    {
+      "name": "API",
+      "applicable": true,
+      "reason": "模型兼容端点和桌面 IPC 是本产品需管理的接口。"
+    },
+    {
+      "name": "contracts",
+      "applicable": true,
+      "reason": "生成模型承载请求、结果和错误结构。"
+    },
+    {
+      "name": "authentication",
+      "applicable": true,
+      "reason": "模型请求需使用个人配置的 API key。"
+    },
+    {
+      "name": "authorization",
+      "applicable": true,
+      "reason": "Windows 当前用户管理密钥；报告内容不得获得主应用本地命令权限。"
+    },
+    {
+      "name": "persistence",
+      "applicable": true,
+      "reason": "个人日志、日程、国家日历、覆盖及报告需持久化。"
+    },
+    {
+      "name": "transactions",
+      "applicable": true,
+      "reason": "数据库确认后关闭表单；完整报告与修订号在同一事务发布。"
+    },
+    {
+      "name": "schema migration",
+      "applicable": true,
+      "reason": "升级处理 SQLite 结构版本并备份回滚。"
+    },
+    {
+      "name": "cache",
+      "applicable": false,
+      "reason": "报告是持久快照。当前产品范围无需另设缓存系统。"
+    },
+    {
+      "name": "asynchronous messaging",
+      "applicable": true,
+      "reason": "生成可跨窗口持续，提交后通知查看窗口。"
+    },
+    {
+      "name": "ordering",
+      "applicable": true,
+      "reason": "列表需要稳定排序，日历条目按优先级占位。"
+    },
+    {
+      "name": "consistency",
+      "applicable": true,
+      "reason": "写入确认后更新相关窗口，失败保留输入或旧版。"
+    },
+    {
+      "name": "idempotency",
+      "applicable": true,
+      "reason": "同一报告类型及周期的同时生成请求合并。"
+    },
+    {
+      "name": "configuration",
+      "applicable": true,
+      "reason": "语言、地区和模型设置存 TOML。"
+    },
+    {
+      "name": "secret management",
+      "applicable": true,
+      "reason": "密钥加密、掩码及诊断脱敏。"
+    },
+    {
+      "name": "logging",
+      "applicable": true,
+      "reason": "故障诊断仅记录类别和操作。"
+    },
+    {
+      "name": "metrics",
+      "applicable": false,
+      "reason": "首版验收未要求集中指标采集。"
+    },
+    {
+      "name": "tracing",
+      "applicable": false,
+      "reason": "以单机错误链路诊断为主，首版无需分布式追踪。"
+    },
+    {
+      "name": "observability",
+      "applicable": true,
+      "reason": "错误来源、任务状态与用户通知可观测。"
+    },
+    {
+      "name": "timeout",
+      "applicable": true,
+      "reason": "外部请求超时结束并给出可重试原因。"
+    },
+    {
+      "name": "retry",
+      "applicable": true,
+      "reason": "首版由用户发起重试，保留旧报告。"
+    },
+    {
+      "name": "failure handling",
+      "applicable": true,
+      "reason": "可恢复错误一次呈现，异常终止遵循原文规定。"
+    },
+    {
+      "name": "circuit breaking",
+      "applicable": false,
+      "reason": "已审首版故障策略采用限流、排队、通知与手动重试，无自动熔断。"
+    },
+    {
+      "name": "deployment",
+      "applicable": true,
+      "reason": "针对 Windows 当前用户分发安装。"
+    },
+    {
+      "name": "rollback",
+      "applicable": true,
+      "reason": "升级及生成失败均保留可恢复数据。"
+    },
+    {
+      "name": "compatibility",
+      "applicable": true,
+      "reason": "Windows 10/11 x64、WebView2 与兼容模型端点。"
+    },
+    {
+      "name": "versioning",
+      "applicable": true,
+      "reason": "产品、目录和标签按年月版本关联。"
+    },
+    {
+      "name": "security",
+      "applicable": true,
+      "reason": "凭据保护、隐私日志与模型 HTML 隔离适用。"
+    },
+    {
+      "name": "testing",
+      "applicable": true,
+      "reason": "按验收用例、固定模型响应及升级冒烟检查验证。"
+    },
+    {
+      "name": "CI/CD",
+      "applicable": true,
+      "reason": "dev 到 main 经 CI，标签负责发布。"
+    },
+    {
+      "name": "release",
+      "applicable": true,
+      "reason": "NSIS 安装包通过标签 Release 交付。"
+    },
+    {
+      "name": "operations",
+      "applicable": true,
+      "reason": "任务交接记录进度、CI 及合入结果。"
+    }
+  ],
+  "discussion": {
+    "id": "wisenote-26.12-design",
+    "revision": 4,
+    "digest": "f8d58035aa495ce40b5602d68b7a48651c7b88a766f20795b3ad6eb856ea3ccb",
+    "snapshot": "spec/architecture/discussions/wisenote-26.12-design/review-input-f8d58035aa495ce40b5602d68b7a48651c7b88a766f20795b3ad6eb856ea3ccb.json"
+  }
+}

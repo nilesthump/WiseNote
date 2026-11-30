@@ -1,0 +1,20 @@
+@startuml
+title Report generation
+actor User
+participant "Calendar window" as UI
+participant "Rust / Tauri" as Core
+database SQLite as DB
+participant "Configured model" as LLM
+User -> UI : Generate report
+UI -> Core : Period and report type
+Core -> DB : Read eligible material in one snapshot
+DB --> Core : Reports, journal entries and selected schedules
+Core -> LLM : Selected material and UI vocabulary
+alt Complete HTML
+  LLM --> Core : HTML
+  Core -> DB : Commit HTML and revision
+  Core --> UI : New revision available
+else Failure
+  Core --> UI : Explain error; previous revision stays readable
+end
+@enduml
