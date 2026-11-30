@@ -67,17 +67,11 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
   }, [input]);
 
   useEffect(() => {
-    const refresh = () => setRevision((n) => n + 1);
-    const unsubscribe = onJournalChange((change) => {
+    return onJournalChange((change) => {
       if (change.entryDate !== entryDate) return;
       setNotice(change.message);
-      refresh();
+      setRevision((n) => n + 1);
     });
-    window.addEventListener("focus", refresh);
-    return () => {
-      unsubscribe();
-      window.removeEventListener("focus", refresh);
-    };
   }, [entryDate]);
 
   async function openEditor(id?: number) {
