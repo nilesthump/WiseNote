@@ -14,4 +14,4 @@ PLAN 日程已完成。[PR #4](https://github.com/nilesthump/WiseNote/pull/4) �
 
 [PREF 常规设置与日历数据](../26.12.0/evidence/preferences.md) 已随 [PR #7](https://github.com/nilesthump/WiseNote/pull/7) 合入。已核对远端 main 包含合入提交 `bbcb125`。
 
-本会话已领取 [LLM 模型与传输](../26.12.0/tasks/README.md)，在 dev 实现设置、密钥保护、端点调用与并发限额。
+[LLM 模型与传输](../26.12.0/evidence/llm.md) 已实现模型设置、DPAPI 密钥恢复、兼容端点调用、同周期请求合并、七路并发及输入输出限额。本任务 PR 通过 `windows-validation` 并合入 main 后，下一项为 [RPT 日／周／月报](../26.12.0/tasks/README.md)。
