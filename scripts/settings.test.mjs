@@ -125,4 +125,5 @@ async function configureSettings() {
 testInEdge(
   "general settings import a local pack, select a region and switch tabs",
   configureSettings,
+  { realTime: true },
 );

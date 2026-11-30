@@ -39,3 +39,5 @@
 | Tauri 命令读写三国设置、语言包及日期覆盖 | 通过真实命令处理器、临时 TOML 和 SQLite 验证；无效输入保留旧值。 |
 
 Edge 测试使用应用页面和模拟 IPC。Rust 测试对命令、配置文件和数据库进行往返验证。本地 `scripts/validate.ps1` 八项全部通过，含 35 项前端测试、24 项 Rust 测试、Clippy 及 Windows x64 NSIS 打包。
+
+[首轮 Windows CI](https://github.com/nilesthump/WiseNote/actions/runs/46389381601) 中，编辑窗口语言切换用例等待通知超时。语言切换、文件导入和日期覆盖用例已改为使用真实时钟，Edge 收到测试完成信号后再读取 DOM；侧栏动效仍使用原时钟设置。

@@ -85,4 +85,5 @@ async function changeDay() {
 testInEdge(
   "day details allow both overrides and restoration for an unpublished date",
   changeDay,
+  { realTime: true },
 );

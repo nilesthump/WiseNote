@@ -97,4 +97,5 @@ async function changeEditorLanguage() {
 testInEdge(
   "open editors adopt the saved language without losing their draft",
   changeEditorLanguage,
+  { realTime: true },
 );
