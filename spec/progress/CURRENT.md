@@ -10,4 +10,6 @@ PLAN 日程已完成。[PR #4](https://github.com/nilesthump/WiseNote/pull/4) �
 
 主日历预览修正已完成。[PR #5](https://github.com/nilesthump/WiseNote/pull/5) 的 `windows-validation` 通过，已核对远端 main 包含合入提交 `40b17af`。[日程布局验收](../26.12.0/evidence/schedule.md)
 
-本次按桌面反馈增强 CAL 侧栏按钮碰撞后的推动距离，验收见[侧栏动效记录](../26.12.0/evidence/calendar.md)。修正合入 main 后，下一项为 [PREF 常规设置与日历数据](../26.12.0/tasks/README.md)。
+侧栏碰撞修正已随 [PR #6](https://github.com/nilesthump/WiseNote/pull/6) 合入，远端 main 已包含 `b7d83cf`。验收见[侧栏动效记录](../26.12.0/evidence/calendar.md)。
+
+[PREF 常规设置与日历数据](../26.12.0/evidence/preferences.md) 已实现并通过本地八项验证，含 35 项前端用例、24 项 Rust 用例及 Windows x64 NSIS 打包。本记录随 PREF 的 `dev → main` PR 交付。合入后下一项为 [LLM 模型与传输](../26.12.0/tasks/README.md)。
