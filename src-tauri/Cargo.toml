@@ -14,8 +14,9 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 tauri = { version = "=2.13.0", features = [] }
 
-[dev-dependencies]
 tempfile = "=3.27.0"
+
+[dev-dependencies]
 tauri = { version = "=2.13.0", features = ["test"] }
 
 [features]

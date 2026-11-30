@@ -111,8 +111,106 @@ pub struct JournalSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JournalError {
+pub struct StorageError {
     pub message: String,
 
     pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleDraft {
+    pub counts_as_output: bool,
+
+    pub description: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub ends_at: i64,
+
+    /// 去除首尾空白后必填。
+    pub name: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub starts_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleEdit {
+    pub counts_as_output: bool,
+
+    pub description: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub ends_at: i64,
+
+    pub id: i64,
+
+    /// 去除首尾空白后必填。
+    pub name: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub starts_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleCancellation {
+    pub id: i64,
+
+    pub is_cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScheduleQuery {
+    /// UTC Unix 毫秒时间戳。
+    pub from: Option<i64>,
+
+    /// UTC Unix 毫秒时间戳。
+    pub now: i64,
+
+    pub offset: i64,
+
+    pub search: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub until: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScheduleRange {
+    /// UTC Unix 毫秒时间戳。
+    pub from: i64,
+
+    /// UTC Unix 毫秒时间戳。
+    pub until: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SchedulePage {
+    pub entries: Vec<ScheduleEntry>,
+
+    pub has_more: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleEntry {
+    pub counts_as_output: bool,
+
+    pub description: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub ends_at: i64,
+
+    pub id: i64,
+
+    pub is_cancelled: bool,
+
+    /// 去除首尾空白后必填。
+    pub name: String,
+
+    /// UTC Unix 毫秒时间戳。
+    pub starts_at: i64,
 }

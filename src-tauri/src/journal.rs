@@ -1,52 +1,16 @@
+use crate::database::{Store, error};
+#[cfg(test)]
 use std::path::Path;
 
 use chrono::{Datelike, NaiveDate};
 use rusqlite::{Connection, Row, ToSql, TransactionBehavior, params};
 
 use crate::models::{
-    JournalDraft, JournalEdit, JournalEntry, JournalError, JournalKey, JournalPage, JournalQuery,
-    JournalSummary,
+    JournalDraft, JournalEdit, JournalEntry, JournalKey, JournalPage, JournalQuery, JournalSummary,
+    StorageError,
 };
 
-const INITIAL_SCHEMA: &str = "
-    CREATE TABLE journal_entry (
-        entry_date TEXT NOT NULL,
-        id INTEGER NOT NULL,
-        title TEXT NOT NULL,
-        body TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-        PRIMARY KEY (entry_date, id)
-    ) STRICT;
-    CREATE INDEX journal_by_creation ON journal_entry(entry_date, created_at DESC, id DESC);
-    CREATE TABLE journal_sequence (
-        entry_date TEXT PRIMARY KEY,
-        last_id INTEGER NOT NULL
-    ) STRICT;
-    PRAGMA user_version = 1;
-";
-
-pub struct JournalStore {
-    connection: Connection,
-}
-
-fn error(source: &str, message: impl Into<String>) -> JournalError {
-    JournalError {
-        source: source.into(),
-        message: message.into(),
-    }
-}
-
-impl From<rusqlite::Error> for JournalError {
-    fn from(cause: rusqlite::Error) -> Self {
-        match cause {
-            rusqlite::Error::QueryReturnedNoRows => error("SQLite", "所选日志已不存在"),
-            _ => error("SQLite", cause.to_string()),
-        }
-    }
-}
-
-fn validate_date(value: &str) -> Result<(), JournalError> {
+fn validate_date(value: &str) -> Result<(), StorageError> {
     if value.len() == 10
         && value
             .parse::<NaiveDate>()
@@ -58,7 +22,7 @@ fn validate_date(value: &str) -> Result<(), JournalError> {
     }
 }
 
-fn validate_key(date: &str, id: i64) -> Result<(), JournalError> {
+fn validate_key(date: &str, id: i64) -> Result<(), StorageError> {
     validate_date(date)?;
     if id < 1 {
         return Err(error("输入", "日志 ID 必须为正整数"));
@@ -66,7 +30,7 @@ fn validate_key(date: &str, id: i64) -> Result<(), JournalError> {
     Ok(())
 }
 
-fn title_text(value: &str) -> Result<&str, JournalError> {
+fn title_text(value: &str) -> Result<&str, StorageError> {
     let title = value.trim();
     if title.is_empty() {
         return Err(error("输入", "日志标题不能为空"));
@@ -93,36 +57,8 @@ fn find(connection: &Connection, date: &str, id: i64) -> rusqlite::Result<Journa
     )
 }
 
-fn initialize(connection: &mut Connection) -> Result<(), JournalError> {
-    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    match version {
-        1 => (),
-        0 => {
-            // Version zero is only the initial, empty database. Never adopt unknown data.
-            let populated: bool =
-                tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |r| {
-                    r.get(0)
-                })?;
-            if populated {
-                return Err(error("SQLite", "无法识别已有数据库版本"));
-            }
-            tx.execute_batch(INITIAL_SCHEMA)?;
-        }
-        _ => return Err(error("SQLite", format!("此版本不支持数据库版本 {version}"))),
-    }
-    tx.commit()?;
-    Ok(())
-}
-
-impl JournalStore {
-    pub fn open(db_path: &Path) -> Result<Self, JournalError> {
-        let mut connection = Connection::open(db_path)?;
-        initialize(&mut connection)?;
-        Ok(Self { connection })
-    }
-
-    pub fn create(&mut self, request: JournalDraft) -> Result<JournalEntry, JournalError> {
+impl Store {
+    pub fn create(&mut self, request: JournalDraft) -> Result<JournalEntry, StorageError> {
         validate_date(&request.entry_date)?;
         let title = title_text(&request.title)?;
         let tx = self
@@ -144,7 +80,7 @@ impl JournalStore {
         Ok(entry)
     }
 
-    pub fn update(&mut self, request: JournalEdit) -> Result<JournalEntry, JournalError> {
+    pub fn update(&mut self, request: JournalEdit) -> Result<JournalEntry, StorageError> {
         validate_key(&request.entry_date, request.id)?;
         let title = title_text(&request.title)?;
         let tx = self
@@ -158,12 +94,12 @@ impl JournalStore {
         Ok(entry)
     }
 
-    pub fn get(&self, key: JournalKey) -> Result<JournalEntry, JournalError> {
+    pub fn get(&self, key: JournalKey) -> Result<JournalEntry, StorageError> {
         validate_key(&key.entry_date, key.id)?;
         Ok(find(&self.connection, &key.entry_date, key.id)?)
     }
 
-    pub fn delete(&mut self, key: JournalKey) -> Result<(), JournalError> {
+    pub fn delete(&mut self, key: JournalKey) -> Result<(), StorageError> {
         validate_key(&key.entry_date, key.id)?;
         let count = self.connection.execute(
             "DELETE FROM journal_entry WHERE entry_date = ?1 AND id = ?2",
@@ -175,7 +111,7 @@ impl JournalStore {
         Ok(())
     }
 
-    pub fn list(&self, query: JournalQuery) -> Result<JournalPage, JournalError> {
+    pub fn list(&self, query: JournalQuery) -> Result<JournalPage, StorageError> {
         const PAGE_SIZE: usize = 10;
         validate_date(&query.entry_date)?;
         let fetch_limit = (PAGE_SIZE + 1) as i64;
@@ -233,7 +169,7 @@ mod tests {
         }
     }
 
-    fn query(store: &JournalStore, search: &str) -> Vec<i64> {
+    fn query(store: &Store, search: &str) -> Vec<i64> {
         store
             .list(JournalQuery {
                 entry_date: DAY.into(),
@@ -251,7 +187,7 @@ mod tests {
     fn backdated_edits_and_deletions_survive_reopening_and_only_change_the_selected_key() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("journal.sqlite");
-        let mut store = JournalStore::open(&file).unwrap();
+        let mut store = Store::open(&file).unwrap();
         let old = store.create(draft(DAY, "  会议　", "")).unwrap();
         let duplicate = store.create(draft(DAY, "会议", "")).unwrap();
         let next = store.create(draft(NEXT, "会议", "跨天")).unwrap();
@@ -272,7 +208,7 @@ mod tests {
         store.delete(key(&duplicate)).unwrap();
         drop(store);
 
-        let mut reopened = JournalStore::open(&file).unwrap();
+        let mut reopened = Store::open(&file).unwrap();
         let restored = reopened.get(key(&old)).unwrap();
         assert_eq!(
             (restored.title.as_str(), restored.body.as_str()),
@@ -288,7 +224,7 @@ mod tests {
 
     #[test]
     fn literal_search_matches_title_or_body_on_the_selected_date_in_creation_order() {
-        let mut store = JournalStore::open(Path::new(":memory:")).unwrap();
+        let mut store = Store::open(Path::new(":memory:")).unwrap();
         for item in [
             draft(DAY, "API", ""),
             draft(DAY, "发布", "api 100%"),
@@ -308,8 +244,8 @@ mod tests {
     fn paging_past_equal_timestamps_does_not_repeat_entries_after_another_writer_inserts() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("journal.sqlite");
-        let reader = JournalStore::open(&file).unwrap();
-        let mut writer = JournalStore::open(&file).unwrap();
+        let reader = Store::open(&file).unwrap();
+        let mut writer = Store::open(&file).unwrap();
         for _ in 0..20 {
             writer.create(draft(DAY, "项目", "工作内容")).unwrap();
         }
@@ -348,7 +284,7 @@ mod tests {
 
     #[test]
     fn invalid_dates_blank_titles_and_failed_inserts_do_not_consume_ids() {
-        let mut store = JournalStore::open(Path::new(":memory:")).unwrap();
+        let mut store = Store::open(Path::new(":memory:")).unwrap();
         for day in ["2023-02-29", "2020-2-29", "2020-13-01", "0000-01-01"] {
             assert!(store.create(draft(day, "标题", "")).is_err());
         }
@@ -367,10 +303,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("journal.sqlite");
         let ready = Arc::new(Barrier::new(2));
-        let writers = [
-            JournalStore::open(&file).unwrap(),
-            JournalStore::open(&file).unwrap(),
-        ];
+        let writers = [Store::open(&file).unwrap(), Store::open(&file).unwrap()];
         let handles: Vec<_> = writers
             .into_iter()
             .map(|mut store| {
@@ -393,9 +326,9 @@ mod tests {
         let db = Connection::open(&file).unwrap();
         db.execute_batch("CREATE TABLE original(x); INSERT INTO original VALUES (42);")
             .unwrap();
-        for version in [0, 2] {
+        for version in [0, 3] {
             db.pragma_update(None, "user_version", version).unwrap();
-            assert!(JournalStore::open(&file).is_err());
+            assert!(Store::open(&file).is_err());
             assert_eq!(
                 db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                     .unwrap(),

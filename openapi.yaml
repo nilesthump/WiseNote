@@ -122,6 +122,142 @@ paths:
                 type: "null"
         default:
           $ref: "#/components/responses/Error"
+  /create_schedule:
+    post:
+      operationId: create_schedule
+      description: 保存新增日程，初始为未取消。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ScheduleDraft" }
+      responses:
+        "200":
+          description: 已保存的日程
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduleEntry" }
+        default:
+          $ref: "#/components/responses/Error"
+  /update_schedule:
+    post:
+      operationId: update_schedule
+      description: 提交日程草稿，保留取消状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ScheduleEdit" }
+      responses:
+        "200":
+          description: 已保存的日程
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduleEntry" }
+        default:
+          $ref: "#/components/responses/Error"
+  /set_schedule_cancelled:
+    post:
+      operationId: set_schedule_cancelled
+      description: 单独设置取消状态。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ScheduleCancellation" }
+      responses:
+        "200":
+          description: 已保存的日程
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduleEntry" }
+        default:
+          $ref: "#/components/responses/Error"
+  /get_schedule:
+    post:
+      operationId: get_schedule
+      description: 按 ID 读取日程详情。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: 已保存的日程
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScheduleEntry" }
+        default:
+          $ref: "#/components/responses/Error"
+  /list_schedules:
+    post:
+      operationId: list_schedules
+      description: 搜索与当地日期范围相交的日程，按指定时间归组分页。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query: { $ref: "#/components/schemas/ScheduleQuery" }
+      responses:
+        "200":
+          description: 日程搜索结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SchedulePage" }
+        default:
+          $ref: "#/components/responses/Error"
+  /calendar_schedules:
+    post:
+      operationId: calendar_schedules
+      description: 读取与可见网格相交的全部未取消日程。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [range]
+              properties:
+                range: { $ref: "#/components/schemas/ScheduleRange" }
+      responses:
+        "200":
+          description: 可见日程
+          content:
+            application/json:
+              schema:
+                {
+                  type: array,
+                  items: { $ref: "#/components/schemas/ScheduleEntry" },
+                }
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Entry:
@@ -135,7 +271,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/JournalError"
+            $ref: "#/components/schemas/StorageError"
   schemas:
     AppInfo:
       type: object
@@ -231,7 +367,7 @@ components:
             $ref: "#/components/schemas/JournalSummary"
         hasMore:
           type: boolean
-    JournalError:
+    StorageError:
       type: object
       additionalProperties: false
       required: [source, message]
@@ -240,3 +376,78 @@ components:
           type: string
         message:
           type: string
+    ScheduleDraft:
+      type: object
+      additionalProperties: false
+      required: [name, startsAt, endsAt, description, countsAsOutput]
+      properties:
+        name: *title
+        startsAt:
+          &instant {
+            type: integer,
+            format: int64,
+            description: UTC Unix 毫秒时间戳。,
+          }
+        endsAt: *instant
+        description: { type: string }
+        countsAsOutput: &flag { type: boolean }
+    ScheduleEdit:
+      type: object
+      additionalProperties: false
+      required: [id, name, startsAt, endsAt, description, countsAsOutput]
+      properties:
+        id: *journalId
+        name: *title
+        startsAt: *instant
+        endsAt: *instant
+        description: { type: string }
+        countsAsOutput: *flag
+    ScheduleEntry:
+      type: object
+      additionalProperties: false
+      required:
+        [id, name, startsAt, endsAt, description, countsAsOutput, isCancelled]
+      properties:
+        id: *journalId
+        name: *title
+        startsAt: *instant
+        endsAt: *instant
+        description: { type: string }
+        countsAsOutput: *flag
+        isCancelled: *flag
+    ScheduleCancellation:
+      type: object
+      additionalProperties: false
+      required: [id, isCancelled]
+      properties:
+        id: *journalId
+        isCancelled: *flag
+    ScheduleQuery:
+      type: object
+      additionalProperties: false
+      required: [search, now, offset]
+      properties:
+        search: { type: string }
+        now: *instant
+        offset: { type: integer, format: int64, minimum: 0 }
+        from: *instant
+        until: *instant
+    ScheduleRange:
+      type: object
+      additionalProperties: false
+      required: [from, until]
+      properties:
+        from: *instant
+        until: *instant
+    SchedulePage:
+      type: object
+      additionalProperties: false
+      required: [entries, hasMore]
+      properties:
+        entries:
+          {
+            type: array,
+            maxItems: 10,
+            items: { $ref: "#/components/schemas/ScheduleEntry" },
+          }
+        hasMore: *flag
