@@ -8,6 +8,8 @@
     { "name": "rust-format", "executable": "cargo", "args": ["fmt", "--manifest-path", "src-tauri/Cargo.toml", "--all", "--check"] },
     { "name": "rust-lint", "executable": "cargo", "args": ["clippy", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--all-targets", "--", "-D", "warnings"] },
     { "name": "rust-test", "executable": "cargo", "args": ["test", "--locked", "--manifest-path", "src-tauri/Cargo.toml"] },
-    { "name": "windows-installer", "executable": "pnpm", "args": ["tauri", "build", "--target", "x86_64-pc-windows-msvc", "--bundles", "nsis"] }
+    { "name": "release-verification", "executable": "pwsh", "args": ["-NoProfile", "-File", "scripts/test-release.ps1"] },
+    { "name": "windows-installer", "executable": "pnpm", "args": ["tauri", "build", "--target", "x86_64-pc-windows-msvc", "--bundles", "nsis"] },
+    { "name": "installed-upgrade", "executable": "pwsh", "args": ["-NoProfile", "-File", "scripts/test-installed-app.ps1"] }
   ]
 }

@@ -9,10 +9,12 @@ if ($Tag -cnotmatch '^v(?<year>\d{2})\.(?<month>0[1-9]|1[0-2])\.(?<patch>0|[1-9]
 $packageVersion = '{0}.{1}.{2}' -f [int]$Matches.year, [int]$Matches.month, $Matches.patch
 $head = git rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve checked-out commit' }
+$tagCommit = git rev-parse --verify "refs/tags/${Tag}^{commit}"
+if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $head) { throw 'Release tag must point at the checked-out commit' }
 git merge-base --is-ancestor $head origin/main
 if ($LASTEXITCODE -ne 0) { throw 'Tagged commit must be reachable from main' }
-$runs = gh api "repos/$Repository/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$head&status=success&per_page=1" --jq '.total_count'
-if ($LASTEXITCODE -ne 0 -or [int]$runs -lt 1) { throw 'Tagged commit needs a successful Windows CI push run on main' }
+$conclusion = gh api "repos/$Repository/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$head&per_page=1" --jq '.workflow_runs[0].conclusion'
+if ($LASTEXITCODE -ne 0 -or $conclusion -cne 'success') { throw 'Tagged commit needs a successful Windows CI push run on main' }
 
 $cargo = cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read Cargo package metadata' }

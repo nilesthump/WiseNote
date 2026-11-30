@@ -50,7 +50,7 @@ async function checkSidebar(reducedMotion) {
   const issues = [];
   const bounds = () =>
     buttons.map((button) => {
-      // Dump-DOM can advance virtual time without painting intermediate transitions.
+      // Measure the final position, independent of the current animation frame.
       for (const transition of button.getAnimations()) transition.finish();
       return button.getBoundingClientRect();
     });
@@ -141,6 +141,7 @@ async function checkSidebar(reducedMotion) {
 testInEdge(
   "sidebar neighbours move, return and burst before opening a single window",
   checkSidebar,
+  { realTime: true },
 );
 testInEdge("sidebar opens promptly with reduced motion", checkSidebar, {
   reducedMotion: true,
