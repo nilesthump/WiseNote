@@ -6,6 +6,7 @@ import { errorMessage } from "./journal";
 import type { Preferences } from "./models";
 import { savePreference } from "./preferences";
 import { ScheduleZone } from "./ScheduleZone";
+import { ModelSettingsPanel } from "./ModelSettings";
 
 export type SettingsTab = "常规" | "API-KEY";
 export function SettingsSidebar({
@@ -125,9 +126,9 @@ export function Settings({
           />
         </fieldset>
       ) : (
-        <p>{t("模型连接将在后续版本开放。")}</p>
+        <ModelSettingsPanel />
       )}
-      {error && (
+      {tab === "常规" && error && (
         <p className="feedback error" role="alert">
           {error}
         </p>

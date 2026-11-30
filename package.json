@@ -13,7 +13,7 @@
     "models": "node scripts/generate-models.mjs",
     "models:check": "node scripts/generate-models.mjs --check",
     "format:check": "prettier --check src \"scripts/*.mjs\" package.json openapi.yaml tsconfig.json index.html src-tauri/tauri.conf.json src-tauri/capabilities",
-    "test": "node --test \"scripts/*.test.mjs\""
+    "test": "node --test --test-concurrency=2 \"scripts/*.test.mjs\""
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
