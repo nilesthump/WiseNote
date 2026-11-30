@@ -1,0 +1,39 @@
+suiteVersion: 1.1.0
+discussion:
+  id: wisenote-26.12-design
+  revision: 4
+  digest: f8d58035aa495ce40b5602d68b7a48651c7b88a766f20795b3ad6eb856ea3ccb
+  snapshot: spec/architecture/discussions/wisenote-26.12-design/review-input-f8d58035aa495ce40b5602d68b7a48651c7b88a766f20795b3ad6eb856ea3ccb.json
+identity: WiseNote
+version: 26.12.0
+revision: 1
+frozenAt: 2026-11-30T05:36:05.786Z
+repositoryRevision: null
+candidateDigest: aea6514cc90b3afb4920dcf376749e1f6a83e866d214fcd3d6035ccd433f624a
+artifacts:
+  candidate.json: a3ce2516b03cb6681e009ed61ca4c50d3594bec13c88345581490b4a8218d425
+  STATE.json: 2f374a4b58a2a17d84f5db6f2ecf9763b7488a4ddcbaf8fa5e5577d75bd7e20d
+  ARCHITECTURE.md: adc35ccf857bedb09ded64c9e5bda4a500a7fccec31a4ed93006c005b0596e73
+  ARCHITECTURE.pdf: e7f0bb962527501d41266ba3a8696c16cfe1482f31bc23832825c8210e72e1f5
+  diagrams/report-flow.puml: ec1630fed96daed3b189016eb88f84b621ee2f1be6948e0c39170ee6a52796e2
+  diagrams/report-flow.png: f1ee19f5d104655be45cf869904ee8853a6c7e3da185bafcb52ed648cea820fc
+diagrams:
+  - id: report-flow
+    puml: diagrams/report-flow.puml
+    image: diagrams/report-flow.png
+    sectionIds:
+      - ARCH-003
+review:
+  candidateDigest: aea6514cc90b3afb4920dcf376749e1f6a83e866d214fcd3d6035ccd433f624a
+  reviewers:
+    - WiseNote independent semantic reviewer
+  claim: Reports bound to raw package; host trace independence must be verified by
+    orchestration
+verification:
+  semanticParity: true
+  visualReview: pending
+  independentArtifactReview: pending
+generation:
+  pdf: PDFKit
+  plantumlJarSha256: 1e7964277a6c3907c640af5d584364d42a2ec86aae7d608ea52d2f45fb281c13
+semanticChange: null

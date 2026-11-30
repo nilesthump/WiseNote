@@ -1,0 +1,1301 @@
+{
+  "suiteVersion": "1.1.0",
+  "formatVersion": 2,
+  "definitionVersion": "1.1.0",
+  "projectIdentity": "WiseNote",
+  "discussionId": "wisenote-26.12-design",
+  "contentRevision": 3,
+  "baseline": null,
+  "nodes": [
+    {
+      "id": "goals",
+      "priority": 0,
+      "dependencies": [],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "Windows 个人日志、日程及日／周／月工作报告。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "实现一个面向Windows个人用户的日志记录系统",
+          "locator": "第 10 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "scope",
+      "priority": 0,
+      "dependencies": [
+        "goals"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "26.12.0 页面及动效全部在首版范围，按版本需求逐项交付。初始化只交付骨架、治理和验证／发布配置。",
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "初始化仅建立项目骨架、治理和验证／发布配置",
+          "locator": "第 195 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "acceptance",
+      "priority": 0,
+      "dependencies": [
+        "scope"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "按需求基线的关键验收实例及各页面条款执行；每项任务提交功能测试、通过真实 CI/CD 并将 PR 合入 main。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "任务完成包括：任务要求功能及测试实现、GitHub CI/CD流水线通过、成功发起pr并合并",
+          "locator": "第 220 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "constraints",
+      "priority": 0,
+      "dependencies": [
+        "goals"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "使用已选技术栈。当前账号公开 MIT 仓库，同一工作区、固定 main/dev，无额外分支或 worktree；一项任务一次 PR，合并以 CI 全绿为条件。该链路一次属性校验，函数单一职责。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "一个任务多次git提交，一次pr合并",
+          "locator": "第 220 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "budget",
+      "priority": 0,
+      "dependencies": [
+        "scope"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "deadline": "按验收完成发布，无固定日历日期",
+        "resources": [
+          {
+            "type": "agent",
+            "product": "Codex",
+            "count": 1,
+            "constraints": "同一开发会话领取一项任务，项目所有者审核"
+          }
+        ]
+      },
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "建议按验收完成发布，由一个 Codex 开发会话和项目所有者审核",
+          "locator": "第 193 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "delivery",
+      "priority": 1,
+      "dependencies": [
+        "scope",
+        "constraints"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "当前用户 Windows 10/11 x64 NSIS 安装包，标签关联 GitHub Release 及 SHA-256，缺 WebView2 时联网补装。",
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "首版拟交付 Windows 10/11 x64、当前用户安装的 NSIS",
+          "locator": "第 142 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "components",
+      "priority": 2,
+      "dependencies": [
+        "scope",
+        "constraints"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "types": [
+          "client"
+        ],
+        "gui": true
+      },
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "UI层使用TypeScript/React，以tsx组件为基本单位；数据库使用SQLite嵌入应用内；逻辑交互层使用Rust/Tauri负责UI与数据库交互、UI与外部LLM api调用交互；采用openapi.yaml协议自动生成数据模型",
+          "locator": "第 61 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "server.topology",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "server",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "server.stack",
+      "priority": 2,
+      "dependencies": [
+        "components",
+        "constraints",
+        "server.topology"
+      ],
+      "branch": "server",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "server.persistence",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "server",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "server.middleware",
+      "priority": 2,
+      "dependencies": [
+        "server.topology",
+        "server.stack",
+        "server.persistence"
+      ],
+      "branch": "server",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "client.platform",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "client",
+      "blocking": true,
+      "status": "confirmed",
+      "value": "Windows 10/11 x64 桌面客户端，Tauri 与 WebView2。",
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "Windows 10/11 x64",
+          "locator": "第 142 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "client.stack",
+      "priority": 2,
+      "dependencies": [
+        "client.platform"
+      ],
+      "branch": "client",
+      "blocking": true,
+      "status": "confirmed",
+      "value": "TypeScript、React TSX、Tauri、Rust、内嵌 SQLite、TOML、OpenAPI 自动生成数据模型。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "UI层使用TypeScript/React，以tsx组件为基本单位；数据库使用SQLite嵌入应用内；逻辑交互层使用Rust/Tauri负责UI与数据库交互、UI与外部LLM api调用交互；采用openapi.yaml协议自动生成数据模型",
+          "locator": "第 61 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "game.platform",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "game",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "game.stack",
+      "priority": 2,
+      "dependencies": [
+        "game.platform"
+      ],
+      "branch": "game",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "web.stack",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "web",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "other.stack",
+      "priority": 2,
+      "dependencies": [
+        "components"
+      ],
+      "branch": "other",
+      "blocking": true,
+      "status": "undetermined",
+      "value": null,
+      "evidence": null,
+      "reason": ""
+    },
+    {
+      "id": "dataflow",
+      "priority": 3,
+      "dependencies": [
+        "components",
+        "server.topology",
+        "server.stack",
+        "server.persistence",
+        "server.middleware",
+        "client.platform",
+        "client.stack",
+        "game.platform",
+        "game.stack",
+        "web.stack",
+        "other.stack"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "本地日期筛选与 UTC 时间换算、双向人工覆盖、基础素材含勾选日程、逐级报告回退、跨月保留月内、七路限流、模型直接返回 HTML、提交后通知刷新。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "最大输入上下文512K，输出256K；模型直接返回HTML",
+          "locator": "第 114 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "contracts",
+      "priority": 3,
+      "dependencies": [
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": "OpenAPI 生成 TS 和 Rust IPC 模型；React 操作交由 Rust 管理 SQLite、配置和外部请求；错误沿链路附加来源，发起方一次处理。",
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "维护 UI 与 Rust 间的请求、结果、错误结构",
+          "locator": "第 177 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "gui",
+      "priority": 3,
+      "dependencies": [
+        "components",
+        "dataflow",
+        "contracts"
+      ],
+      "branch": "gui",
+      "blocking": true,
+      "status": "confirmed",
+      "value": "独立页面窗口和全局气泡；日历、日程、日志、日周月报告、设置与语言包，动效及操作见版本需求。",
+      "evidence": {
+        "kind": "explicit-user",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "表述为页面的窗口均为独立窗口",
+          "locator": "第 206 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "feasibility",
+      "priority": 4,
+      "dependencies": [
+        "budget",
+        "acceptance",
+        "components",
+        "server.topology",
+        "server.stack",
+        "server.persistence",
+        "server.middleware",
+        "client.platform",
+        "client.stack",
+        "game.platform",
+        "game.stack",
+        "web.stack",
+        "other.stack",
+        "dataflow",
+        "contracts",
+        "gui",
+        "concern.transport",
+        "concern.API",
+        "concern.contracts",
+        "concern.authentication",
+        "concern.authorization",
+        "concern.persistence",
+        "concern.transactions",
+        "concern.schema-migration",
+        "concern.cache",
+        "concern.asynchronous-messaging",
+        "concern.ordering",
+        "concern.consistency",
+        "concern.idempotency",
+        "concern.configuration",
+        "concern.secret-management",
+        "concern.logging",
+        "concern.metrics",
+        "concern.tracing",
+        "concern.observability",
+        "concern.timeout",
+        "concern.retry",
+        "concern.failure-handling",
+        "concern.circuit-breaking",
+        "concern.deployment",
+        "concern.rollback",
+        "concern.compatibility",
+        "concern.versioning",
+        "concern.security",
+        "concern.testing",
+        "concern.CI-CD",
+        "concern.release",
+        "concern.operations"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "feasible": true,
+        "basis": "按所有者接受的分期任务、验收后发布和单会话开发，不承诺日历截止日期。通过 CI 及验收逐段验证；这是交付路径可行性判断，未将待实现功能认定为已通过验收。"
+      },
+      "evidence": {
+        "kind": "user-default",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "建议按验收完成发布，由一个 Codex 开发会话和项目所有者审核",
+          "locator": "第 193 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": ""
+    },
+    {
+      "id": "concern.transport",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "本地通过 Tauri IPC 传递命令，Rust 请求已配置的远程模型端点。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "Tauri IPC 承载调用",
+          "locator": "第 177 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.API",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "模型兼容端点和桌面 IPC 是本产品需管理的接口。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "UI层使用TypeScript/React，以tsx组件为基本单位；数据库使用SQLite嵌入应用内；逻辑交互层使用Rust/Tauri负责UI与数据库交互、UI与外部LLM api调用交互；采用openapi.yaml协议自动生成数据模型",
+          "locator": "第 61 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.contracts",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "生成模型承载请求、结果和错误结构。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "维护 UI 与 Rust 间的请求、结果、错误结构",
+          "locator": "第 177 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.authentication",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "模型请求需使用个人配置的 API key。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "新密钥由 Rust 通过当前 Windows 用户的 DPAPI 加密",
+          "locator": "第 103 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.authorization",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "Windows 当前用户管理密钥；报告内容不得获得主应用本地命令权限。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "新密钥由 Rust 通过当前 Windows 用户的 DPAPI 加密",
+          "locator": "第 103 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.persistence",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "个人日志、日程、国家日历、覆盖及报告需持久化。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "数据库使用SQLite嵌入应用内",
+          "locator": "第 61 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.transactions",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "数据库确认后关闭表单；完整报告与修订号在同一事务发布。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "Rust 在一个事务中保存完整内容并递增修订号",
+          "locator": "第 107 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.schema-migration",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "升级处理 SQLite 结构版本并备份回滚。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "数据库迁移用 SQLite 的 `user_version` 标识，升级前备份，失败时回滚并保留原数据",
+          "locator": "第 93 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.cache",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": false,
+        "reason": "报告是持久快照。当前产品范围无需另设缓存系统。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "Rust 在一个事务中保存完整内容并递增修订号",
+          "locator": "第 107 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.asynchronous-messaging",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "生成可跨窗口持续，提交后通知查看窗口。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "按报告类型和周期起点合并同时到达的请求",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.ordering",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "列表需要稳定排序，日历条目按优先级占位。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "进行中按开始时间升序排在最前",
+          "locator": "第 163 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.consistency",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "写入确认后更新相关窗口，失败保留输入或旧版。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "成功才关闭新增窗口、发出气泡并通知相关列表和日历重新读取",
+          "locator": "第 104 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.idempotency",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "同一报告类型及周期的同时生成请求合并。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "按报告类型和周期起点合并同时到达的请求",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.configuration",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "语言、地区和模型设置存 TOML。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "普通字段明文，仅密钥字段保存 DPAPI 密文",
+          "locator": "第 177 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.secret-management",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "密钥加密、掩码及诊断脱敏。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "新密钥由 Rust 通过当前 Windows 用户的 DPAPI 加密",
+          "locator": "第 103 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.logging",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "故障诊断仅记录类别和操作。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "诊断记录保留错误类别和操作，排除日志正文和密钥",
+          "locator": "第 108 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.metrics",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": false,
+        "reason": "首版验收未要求集中指标采集。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "初始化仅建立项目骨架、治理和验证／发布配置",
+          "locator": "第 195 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.tracing",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": false,
+        "reason": "以单机错误链路诊断为主，首版无需分布式追踪。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "诊断记录保留错误类别和操作，排除日志正文和密钥",
+          "locator": "第 108 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.observability",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "错误来源、任务状态与用户通知可观测。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "诊断记录保留错误类别和操作，排除日志正文和密钥",
+          "locator": "第 108 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.timeout",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "外部请求超时结束并给出可重试原因。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "超时、限流、内容过长或响应格式错误均给出具体原因，首版由用户发起重试",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.retry",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "首版由用户发起重试，保留旧报告。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "超时、限流、内容过长或响应格式错误均给出具体原因，首版由用户发起重试",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.failure-handling",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "可恢复错误一次呈现，异常终止遵循原文规定。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "超时、限流、内容过长或响应格式错误均给出具体原因，首版由用户发起重试",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.circuit-breaking",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": false,
+        "reason": "已审首版故障策略采用限流、排队、通知与手动重试，无自动熔断。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "超时、限流、内容过长或响应格式错误均给出具体原因，首版由用户发起重试",
+          "locator": "第 106 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.deployment",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "针对 Windows 当前用户分发安装。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "首版拟交付 Windows 10/11 x64、当前用户安装的 NSIS",
+          "locator": "第 142 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.rollback",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "升级及生成失败均保留可恢复数据。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "升级前备份，失败时回滚并保留原数据",
+          "locator": "第 93 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.compatibility",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "Windows 10/11 x64、WebView2 与兼容模型端点。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "Windows 10/11 x64",
+          "locator": "第 142 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.versioning",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "产品、目录和标签按年月版本关联。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "使用年月版本号，初版为26.12.0",
+          "locator": "第 128 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.security",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "凭据保护、隐私日志与模型 HTML 隔离适用。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "诊断记录保留错误类别和操作，排除日志正文和密钥",
+          "locator": "第 108 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.testing",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "按验收用例、固定模型响应及升级冒烟检查验证。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "CI 的报告生成功能使用固定测试响应",
+          "locator": "第 145 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.CI-CD",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "dev 到 main 经 CI，标签负责发布。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "要求CI/CD全通过",
+          "locator": "第 124 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.release",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "NSIS 安装包通过标签 Release 交付。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "首版使用未签名包",
+          "locator": "第 142 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    },
+    {
+      "id": "concern.operations",
+      "priority": 4,
+      "dependencies": [
+        "components",
+        "dataflow"
+      ],
+      "branch": null,
+      "blocking": true,
+      "status": "confirmed",
+      "value": {
+        "applicable": true,
+        "reason": "任务交接记录进度、CI 及合入结果。"
+      },
+      "evidence": {
+        "kind": "inherited-norm",
+        "source": {
+          "path": "Requirement&Design.md",
+          "sha256": "3795bfde6e2149bd03343a10eed1df3982a030837e4728f3c09b43850fc3a453",
+          "quote": "任务完成包括：任务要求功能及测试实现、GitHub CI/CD流水线通过、成功发起pr并合并",
+          "locator": "第 220 行；经 2026-11-30 项目所有者审核，留空项默认通过。"
+        }
+      },
+      "reason": "从已审核的首版范围与既有行为推导适用性。"
+    }
+  ],
+  "conflicts": [],
+  "userRequirements": [
+    "原始产品与治理要求见 Requirement&Design.md。",
+    "用户在文档中补充修改，并在聊天中明确“已审核，未填写项表示默认通过”。",
+    "版本需求合并全部审核意见，需求和架构按 26.12.0 处理。"
+  ],
+  "acceptedRequirements": [
+    "spec/26.12.0/requirements/REQUIREMENTS.md",
+    "Requirement&Design.md（原始批注与审核清单）"
+  ],
+  "acceptedDecisions": [
+    "D1–D3 及 Q01–Q23（含 Q16a–f）以手写意见优先、其余默认通过。",
+    "需求与架构版本均为 26.12.0。"
+  ],
+  "candidateDecisions": [],
+  "rejectedAlternatives": [],
+  "constraints": [
+    "用户要求全部通过后再初始化项目。"
+  ],
+  "nonGoals": [],
+  "openQuestions": [],
+  "risks": [
+    "外部模型可能不支持指定输入／输出上限，失败应给出原因并保留旧版。",
+    "未公布的假期数据应标明缺失；多时区国家需按具体地区换算。"
+  ],
+  "externalDependencies": [
+    "Windows 与 WebView2",
+    "用户配置的 LLM 兼容端点",
+    "工作国家的法定休假与调休数据",
+    "GitHub Actions 和 Releases"
+  ],
+  "assumptions": []
+}

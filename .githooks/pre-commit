@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+git diff --cached --check
+exec powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/validate.ps1 -PreCommit

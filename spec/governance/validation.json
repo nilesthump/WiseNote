@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "commands": [
+    { "name": "format", "executable": "pnpm", "args": ["run", "format:check"] },
+    { "name": "models", "executable": "pnpm", "args": ["run", "models:check"] },
+    { "name": "frontend-build", "executable": "pnpm", "args": ["run", "build"] },
+    { "name": "frontend-test", "executable": "pnpm", "args": ["run", "test"] },
+    { "name": "rust-format", "executable": "cargo", "args": ["fmt", "--manifest-path", "src-tauri/Cargo.toml", "--all", "--check"] },
+    { "name": "rust-lint", "executable": "cargo", "args": ["clippy", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--all-targets", "--", "-D", "warnings"] },
+    { "name": "rust-test", "executable": "cargo", "args": ["test", "--locked", "--manifest-path", "src-tauri/Cargo.toml"] },
+    { "name": "windows-installer", "executable": "pnpm", "args": ["tauri", "build", "--target", "x86_64-pc-windows-msvc", "--bundles", "nsis"] }
+  ]
+}

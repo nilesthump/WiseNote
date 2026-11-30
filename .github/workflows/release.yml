@@ -1,0 +1,76 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.assets.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release commit and version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/verify-release.ps1 -Tag $env:GITHUB_REF_NAME -Repository $env:GITHUB_REPOSITORY
+      - uses: ./.github/actions/validate-windows
+      - name: Prepare installer
+        id: assets
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected one x64 NSIS installer" }
+          $dir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'wisenote-assets')
+          $name = "WiseNote-$($env:GITHUB_REF_NAME)-windows-x64-setup.exe"
+          Copy-Item -LiteralPath $installers[0].FullName -Destination (Join-Path $dir $name)
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wisenote-release
+          path: ${{ runner.temp }}/wisenote-assets/WiseNote-${{ github.ref_name }}-windows-x64-setup.exe
+          if-no-files-found: error
+          overwrite: true
+  publish:
+    needs: build
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wisenote-release
+          path: assets
+      - name: Publish installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $repo = $env:GITHUB_REPOSITORY
+          $commit = gh api "repos/$repo/commits/$tag" --jq '.sha'
+          if ($LASTEXITCODE -ne 0 -or $commit -ne $env:EXPECTED_COMMIT) { throw "Release tag changed after validation" }
+          $file = Get-Item -LiteralPath "assets/WiseNote-$tag-windows-x64-setup.exe"
+          $draft = gh release view $tag --repo $repo --json isDraft --jq .isDraft 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $repo --verify-tag --draft --title "WiseNote $tag" --notes "Windows 10/11 x64. Current-user NSIS installer, unsigned."
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } elseif ($draft -ne 'true') {
+            throw "This version has already been published"
+          }
+          gh release upload $tag $file.FullName --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --repo $repo --draft=false
