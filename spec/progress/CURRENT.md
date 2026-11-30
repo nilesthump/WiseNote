@@ -1,6 +1,6 @@
 # 当前进度 · 26.12.0
 
-本轮从 `a0496f4` 领取 RPT 日／周／月报。PLAN、PREF、LLM 三项依赖均已合入。
+本轮从 `57eba3e` 领取 SHIP 安装升级与发布。已核对远端 main 包含 RPT 的合入提交，本轮一并验收用户在安装向导中选择目录的操作。
 
 INIT 已完成。[PR #1](https://github.com/nilesthump/WiseNote/pull/1) 的 Windows CI 通过，远端 main 已包含合入提交 `a0b187d`。
 
