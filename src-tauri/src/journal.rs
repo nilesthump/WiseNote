@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use chrono::{Datelike, NaiveDate};
-use rusqlite::{Connection, Row, TransactionBehavior, params};
+use rusqlite::{Connection, Row, ToSql, TransactionBehavior, params};
 
 use crate::models::{
-    JournalDraft, JournalEdit, JournalEntry, JournalError, JournalKey, JournalQuery,
+    JournalDraft, JournalEdit, JournalEntry, JournalError, JournalKey, JournalPage, JournalQuery,
+    JournalSummary,
 };
 
 const INITIAL_SCHEMA: &str = "
@@ -174,21 +175,41 @@ impl JournalStore {
         Ok(())
     }
 
-    pub fn list(&self, query: JournalQuery) -> Result<Vec<JournalEntry>, JournalError> {
+    pub fn list(&self, query: JournalQuery) -> Result<JournalPage, JournalError> {
+        const PAGE_SIZE: usize = 10;
         validate_date(&query.entry_date)?;
-        let mut stmt = self.connection.prepare(
-            "SELECT * FROM journal_entry WHERE entry_date = ?1
-             AND (instr(lower(title), lower(?2)) OR instr(lower(body), lower(?2)))
-             ORDER BY created_at DESC, id DESC",
-        )?;
-        let entries = stmt.query_map(params![query.entry_date, query.search], read_row)?;
-        Ok(entries.collect::<rusqlite::Result<_>>()?)
+        let fetch_limit = (PAGE_SIZE + 1) as i64;
+        let mut bindings: Vec<&dyn ToSql> = vec![&query.entry_date, &query.search, &fetch_limit];
+        let mut sql = String::from(
+            "SELECT entry_date, id, title, created_at FROM journal_entry WHERE entry_date = ?1
+             AND (?2 = '' OR instr(lower(title), lower(?2)) OR instr(lower(body), lower(?2)))",
+        );
+        if let Some(cursor) = &query.before {
+            sql.push_str(" AND (created_at, id) < (?4, ?5)");
+            bindings.push(&cursor.created_at);
+            bindings.push(&cursor.id);
+        }
+        sql.push_str(" ORDER BY created_at DESC, id DESC LIMIT ?3");
+        let mut stmt = self.connection.prepare(&sql)?;
+        let rows = stmt.query_map(bindings.as_slice(), |row| {
+            Ok(JournalSummary {
+                entry_date: row.get("entry_date")?,
+                id: row.get("id")?,
+                title: row.get("title")?,
+                created_at: row.get("created_at")?,
+            })
+        })?;
+        let mut entries = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        let has_more = entries.len() > PAGE_SIZE;
+        entries.truncate(PAGE_SIZE);
+        Ok(JournalPage { entries, has_more })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::JournalCursor;
     use std::{
         sync::{Arc, Barrier},
         thread,
@@ -217,8 +238,10 @@ mod tests {
             .list(JournalQuery {
                 entry_date: DAY.into(),
                 search: search.into(),
+                before: None,
             })
             .unwrap()
+            .entries
             .into_iter()
             .map(|entry| entry.id)
             .collect()
@@ -279,6 +302,48 @@ mod tests {
         assert_eq!(query(&store, "api"), [1, 2]);
         assert_eq!(query(&store, "%"), [2]);
         assert!(query(&store, "_").is_empty());
+    }
+
+    #[test]
+    fn paging_past_equal_timestamps_does_not_repeat_entries_after_another_writer_inserts() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("journal.sqlite");
+        let reader = JournalStore::open(&file).unwrap();
+        let mut writer = JournalStore::open(&file).unwrap();
+        for _ in 0..20 {
+            writer.create(draft(DAY, "项目", "工作内容")).unwrap();
+        }
+        writer
+            .connection
+            .execute(
+                "UPDATE journal_entry SET created_at = '2020-03-01T01:00:00.000Z'",
+                [],
+            )
+            .unwrap();
+        let mut request = JournalQuery {
+            entry_date: DAY.into(),
+            search: "工作".into(),
+            before: None,
+        };
+        let first = reader.list(request.clone()).unwrap();
+        assert!(first.has_more);
+        let ids = |page: &JournalPage| {
+            page.entries
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&first), (11..=20).rev().collect::<Vec<_>>());
+
+        writer.create(draft(DAY, "另一窗口", "新的工作")).unwrap();
+        let last = first.entries.last().unwrap();
+        request.before = Some(JournalCursor {
+            created_at: last.created_at.clone(),
+            id: last.id,
+        });
+        let second = reader.list(request).unwrap();
+        assert!(!second.has_more);
+        assert_eq!(ids(&second), (1..=10).rev().collect::<Vec<_>>());
     }
 
     #[test]

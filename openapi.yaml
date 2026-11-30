@@ -35,9 +35,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/JournalEntry"
+                $ref: "#/components/schemas/JournalPage"
         default:
           $ref: "#/components/responses/Error"
   /get_journal_entry:
@@ -189,7 +187,9 @@ components:
         entryDate: *entryDate
         search:
           type: string
-          description: 匹配当日标题或正文，空字符串列出全部。
+          description: 匹配当日标题或正文，空字符串匹配所有标题。
+        before:
+          $ref: "#/components/schemas/JournalCursor"
     JournalEntry:
       type: object
       additionalProperties: false
@@ -203,6 +203,34 @@ components:
           type: string
           description: UTC 时间戳。
         updatedAt: *utcTimestamp
+    JournalCursor:
+      type: object
+      additionalProperties: false
+      required: [createdAt, id]
+      properties:
+        createdAt: *utcTimestamp
+        id: *journalId
+    JournalSummary:
+      type: object
+      additionalProperties: false
+      required: [entryDate, id, title, createdAt]
+      properties:
+        entryDate: *entryDate
+        id: *journalId
+        title: *title
+        createdAt: *utcTimestamp
+    JournalPage:
+      type: object
+      additionalProperties: false
+      required: [entries, hasMore]
+      properties:
+        entries:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/JournalSummary"
+        hasMore:
+          type: boolean
     JournalError:
       type: object
       additionalProperties: false

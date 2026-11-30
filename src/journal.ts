@@ -5,6 +5,7 @@ import type {
   JournalEdit,
   JournalEntry,
   JournalKey,
+  JournalPage,
   JournalQuery,
 } from "./models";
 
@@ -22,7 +23,7 @@ async function invokeJournal<T>(
 
 export const journal = {
   list: (query: JournalQuery) =>
-    invokeJournal<JournalEntry[]>(
+    invokeJournal<JournalPage>(
       "list_journal_entries",
       { query },
       "查询日志列表",
@@ -78,7 +79,15 @@ export async function openJournalWindow(
   });
 }
 
-export const journalChanges = new BroadcastChannel("wisenote-journal");
+const journalChanges = new BroadcastChannel("wisenote-journal");
+
+type JournalChange = { entryDate: string; message: string };
+
+export function onJournalChange(receive: (change: JournalChange) => void) {
+  const listener = (event: MessageEvent<JournalChange>) => receive(event.data);
+  journalChanges.addEventListener("message", listener);
+  return () => journalChanges.removeEventListener("message", listener);
+}
 
 export function notifyJournalChange(entryDate: string, message: string) {
   journalChanges.postMessage({ entryDate, message });

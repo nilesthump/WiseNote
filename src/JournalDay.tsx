@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { JournalEntry } from "./models";
+import type { JournalSummary } from "./models";
+import { JournalList } from "./JournalList";
 import {
   errorMessage,
   journal,
-  journalChanges,
+  onJournalChange,
   notifyJournalChange,
   openJournalWindow,
 } from "./journal";
@@ -13,7 +14,7 @@ function DeleteDialog({
   onCancel,
   onDelete,
 }: {
-  entry: JournalEntry;
+  entry: JournalSummary;
   onCancel: () => void;
   onDelete: () => Promise<void>;
 }) {
@@ -55,54 +56,29 @@ function DeleteDialog({
 export function JournalDay({ entryDate }: { entryDate: string }) {
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
-  const [entries, setEntries] = useState<JournalEntry[]>();
-  const [limit, setLimit] = useState(10);
   const [revision, setRevision] = useState(0);
-  const [readError, setReadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
-  const [selected, setSelected] = useState<JournalEntry>();
+  const [selected, setSelected] = useState<JournalSummary>();
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(input);
-      setLimit(10);
-    }, 300);
+    const timer = setTimeout(() => setSearch(input), 300);
     return () => clearTimeout(timer);
   }, [input]);
 
   useEffect(() => {
     const refresh = () => setRevision((n) => n + 1);
-    const onChange = (
-      event: MessageEvent<{ entryDate: string; message: string }>,
-    ) => {
-      if (event.data.entryDate !== entryDate) return;
-      setNotice(event.data.message);
+    const unsubscribe = onJournalChange((change) => {
+      if (change.entryDate !== entryDate) return;
+      setNotice(change.message);
       refresh();
-    };
-    journalChanges.addEventListener("message", onChange);
+    });
     window.addEventListener("focus", refresh);
     return () => {
-      journalChanges.removeEventListener("message", onChange);
+      unsubscribe();
       window.removeEventListener("focus", refresh);
     };
   }, [entryDate]);
-
-  useEffect(() => {
-    let active = true;
-    setReadError("");
-    journal
-      .list({ entryDate, search })
-      .then((rows) => {
-        if (active) setEntries(rows);
-      })
-      .catch((cause) => {
-        if (active) setReadError(errorMessage(cause));
-      });
-    return () => {
-      active = false;
-    };
-  }, [entryDate, search, revision]);
 
   async function openEditor(id?: number) {
     setActionError("");
@@ -113,7 +89,7 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
     }
   }
 
-  async function remove(entry: JournalEntry) {
+  async function remove(entry: JournalSummary) {
     setActionError("");
     setNotice("");
     try {
@@ -153,46 +129,13 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
           {notice}
         </p>
       )}
-      {readError ? (
-        <div className="feedback error">
-          <p role="alert">{readError}</p>
-          <button className="action" onClick={() => setRevision((n) => n + 1)}>
-            重新读取
-          </button>
-        </div>
-      ) : entries === undefined ? (
-        <p>正在读取日志…</p>
-      ) : entries.length === 0 ? (
-        <p className="empty">{search ? "没有匹配的日志" : "当日暂无日志"}</p>
-      ) : (
-        <>
-          <ul className="entries">
-            {entries.slice(0, limit).map((entry) => (
-              <li key={entry.id}>
-                <button
-                  className="entry"
-                  title={entry.title}
-                  onClick={() => openEditor(entry.id)}
-                >
-                  {entry.title}
-                </button>
-                <button
-                  className="remove"
-                  aria-label={`删除“${entry.title}”`}
-                  onClick={() => setSelected(entry)}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-          {limit < entries.length && (
-            <button className="action" onClick={() => setLimit((n) => n + 10)}>
-              显示更多
-            </button>
-          )}
-        </>
-      )}
+      <JournalList
+        key={`${entryDate}:${revision}:${search}`}
+        entryDate={entryDate}
+        search={search}
+        onEdit={openEditor}
+        onDelete={setSelected}
+      />
       <div className="actions">
         <button className="action primary" onClick={() => openEditor()}>
           新增日志

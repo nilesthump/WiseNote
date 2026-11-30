@@ -51,7 +51,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use models::JournalEntry;
+    use models::{JournalEntry, JournalPage};
     use tauri::ipc::{CallbackFn, InvokeBody};
     use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
 
@@ -110,20 +110,22 @@ mod tests {
         .unwrap()
         .deserialize()
         .unwrap();
-        let found: Vec<JournalEntry> = invoke(
+        let found: JournalPage = invoke(
             "list_journal_entries",
             r#"{"query":{"entryDate":"2026-11-29","search":"初稿"}}"#,
         )
         .unwrap()
         .deserialize()
         .unwrap();
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].body, updated.body);
+        assert_eq!(found.entries.len(), 1);
+        assert_eq!(found.entries[0].id, updated.id);
+        assert!(!found.has_more);
         let read: JournalEntry = invoke("get_journal_entry", key)
             .unwrap()
             .deserialize()
             .unwrap();
         assert_eq!(read.entry_date, created.entry_date);
+        assert_eq!(read.body, "交付初稿");
         invoke("delete_journal_entry", key).unwrap();
         let error = invoke("get_journal_entry", key).err().unwrap();
         assert!(error["source"].is_string());

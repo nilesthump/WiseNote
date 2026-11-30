@@ -45,14 +45,23 @@ export interface JournalEdit {
 }
 
 export interface JournalQuery {
+  before?: JournalCursor;
   /**
    * 选中日期，格式为 YYYY-MM-DD。
    */
   entryDate: string;
   /**
-   * 匹配当日标题或正文，空字符串列出全部。
+   * 匹配当日标题或正文，空字符串匹配所有标题。
    */
   search: string;
+}
+
+export interface JournalCursor {
+  /**
+   * UTC 时间戳。
+   */
+  createdAt: string;
+  id: number;
 }
 
 export interface JournalEntry {
@@ -77,6 +86,27 @@ export interface JournalEntry {
    * UTC 时间戳。
    */
   updatedAt: string;
+}
+
+export interface JournalPage {
+  entries: JournalSummary[];
+  hasMore: boolean;
+}
+
+export interface JournalSummary {
+  /**
+   * UTC 时间戳。
+   */
+  createdAt: string;
+  /**
+   * 选中日期，格式为 YYYY-MM-DD。
+   */
+  entryDate: string;
+  id: number;
+  /**
+   * 去除首尾空白后必填。
+   */
+  title: string;
 }
 
 export interface JournalError {

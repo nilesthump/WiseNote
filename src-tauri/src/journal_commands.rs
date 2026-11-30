@@ -1,6 +1,6 @@
 use crate::journal::JournalStore;
 use crate::models::{
-    JournalDraft, JournalEdit, JournalEntry, JournalError, JournalKey, JournalQuery,
+    JournalDraft, JournalEdit, JournalEntry, JournalError, JournalKey, JournalPage, JournalQuery,
 };
 use std::{fs, path::PathBuf, sync::Mutex};
 use tauri::State;
@@ -47,7 +47,7 @@ impl JournalDatabase {
 pub(crate) fn list_journal_entries(
     db: State<'_, JournalDatabase>,
     query: JournalQuery,
-) -> Result<Vec<JournalEntry>, JournalError> {
+) -> Result<JournalPage, JournalError> {
     db.with_store(|store| store.list(query))
 }
 

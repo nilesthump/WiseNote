@@ -12,12 +12,12 @@ const schemas = source.components.schemas;
 
 async function render(language, options) {
   const input = new JSONSchemaInput(undefined);
-  for (const [name, schema] of Object.entries(schemas)) {
-    await input.addSource({
-      name,
-      schema: JSON.stringify({ ...schema, components: { schemas } }),
-    });
-  }
+  // Resolve all named models against one document so nested refs share their types.
+  await input.addSource({
+    name: "WiseNote",
+    uris: ["openapi.json#/components/schemas/"],
+    schema: JSON.stringify({ components: { schemas } }),
+  });
   const inputData = new InputData();
   inputData.addInput(input);
   const result = await quicktype({

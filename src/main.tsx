@@ -5,7 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppInfo } from "./models";
 import { JournalDay } from "./JournalDay";
 import { JournalEditor } from "./JournalEditor";
-import { errorMessage, openJournalWindow } from "./journal";
+import { errorMessage, onJournalChange, openJournalWindow } from "./journal";
 import "./style.css";
 
 function localDate() {
@@ -20,6 +20,14 @@ function localDate() {
 function Home({ desktop }: { desktop: boolean }) {
   const [entryDate, setEntryDate] = useState(localDate);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(
+    () =>
+      onJournalChange((change) => {
+        setNotice(`${change.entryDate} · ${change.message}`);
+      }),
+    [],
+  );
   return (
     <main className="home">
       <div className="drop" aria-hidden="true" />
@@ -48,6 +56,11 @@ function Home({ desktop }: { desktop: boolean }) {
         </button>
       </form>
       {!desktop && <p className="feedback">请在桌面应用中打开日志。</p>}
+      {notice && (
+        <p className="feedback" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <p className="feedback error" role="alert">
           {error}

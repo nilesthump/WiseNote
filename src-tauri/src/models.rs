@@ -48,11 +48,22 @@ pub struct JournalEdit {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JournalQuery {
+    pub before: Option<JournalCursor>,
+
     /// 选中日期，格式为 YYYY-MM-DD。
     pub entry_date: String,
 
-    /// 匹配当日标题或正文，空字符串列出全部。
+    /// 匹配当日标题或正文，空字符串匹配所有标题。
     pub search: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalCursor {
+    /// UTC 时间戳。
+    pub created_at: String,
+
+    pub id: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,6 +85,29 @@ pub struct JournalEntry {
 
     /// UTC 时间戳。
     pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalPage {
+    pub entries: Vec<JournalSummary>,
+
+    pub has_more: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalSummary {
+    /// UTC 时间戳。
+    pub created_at: String,
+
+    /// 选中日期，格式为 YYYY-MM-DD。
+    pub entry_date: String,
+
+    pub id: i64,
+
+    /// 去除首尾空白后必填。
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
