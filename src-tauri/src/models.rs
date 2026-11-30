@@ -37,6 +37,35 @@ pub struct ModelRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportKey {
+    /// day、week 或 month
+    pub kind: String,
+
+    pub period_start: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReportStatus {
+    /// 0 表示尚无版本
+    pub revision: i64,
+
+    pub running: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportSnapshot {
+    pub cutoff: String,
+
+    pub generated_at: String,
+
+    pub html: String,
+
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub country: String,
 
@@ -202,7 +231,10 @@ pub struct JournalSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StorageError {
+    pub affected_dates: Option<Vec<String>>,
+
     pub message: String,
 
     pub source: String,

@@ -29,7 +29,7 @@ fn read_day(row: &Row<'_>) -> rusqlite::Result<CalendarDay> {
 
 // Anchor on requested dates, so a missing national record still returns its
 // business date and can have a manually assigned workday or holiday status.
-fn calendar_days(
+pub(crate) fn calendar_days(
     db: &Connection,
     country: &str,
     start: &str,

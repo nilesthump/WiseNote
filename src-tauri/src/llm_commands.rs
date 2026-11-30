@@ -2,15 +2,15 @@ use crate::database::{business_date, error};
 use crate::llm::LlmTransport;
 use crate::models::{ModelRequest, StorageError};
 use crate::preferences::SettingsFile;
-use chrono::{Datelike, Weekday};
+use chrono::{Datelike, NaiveDate, Weekday};
 use tauri::State;
 
-fn check_period(kind: &str, start: &str) -> Result<(), StorageError> {
+pub(crate) fn check_period(kind: &str, start: &str) -> Result<NaiveDate, StorageError> {
     let day = business_date(start)?;
     match kind {
-        "day" => Ok(()),
-        "week" if day.weekday() == Weekday::Sun => Ok(()),
-        "month" if day.day() == 1 => Ok(()),
+        "day" => Ok(day),
+        "week" if day.weekday() == Weekday::Sun => Ok(day),
+        "month" if day.day() == 1 => Ok(day),
         "week" => Err(error("报告周期", "周报须从周日开始")),
         "month" => Err(error("报告周期", "月报须从每月第一天开始")),
         _ => Err(error("报告周期", "无法识别报告类型")),

@@ -63,12 +63,29 @@ const CALENDAR_SCHEMA: &str = "
     PRAGMA user_version = 3;
 ";
 
+const REPORT_SCHEMA: &str = "
+    CREATE TABLE report (
+        kind TEXT NOT NULL CHECK (kind IN ('day', 'week', 'month')),
+        period_start TEXT NOT NULL,
+        html TEXT NOT NULL CHECK (length(html) > 0),
+        generated_at TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision > 0),
+        country TEXT NOT NULL,
+        zone TEXT NOT NULL,
+        cutoff TEXT NOT NULL,
+        covered_dates TEXT NOT NULL,
+        PRIMARY KEY (kind, period_start)
+    ) STRICT;
+    PRAGMA user_version = 4;
+";
+
 pub struct Store {
     pub(crate) connection: Connection,
 }
 
 pub(crate) fn error(source: &str, message: impl Into<String>) -> StorageError {
     StorageError {
+        affected_dates: None,
         source: source.into(),
         message: message.into(),
     }
@@ -106,6 +123,7 @@ impl Database {
 
     fn open(&self) -> Result<Store, StorageError> {
         fs::create_dir_all(&self.directory).map_err(|cause| StorageError {
+            affected_dates: None,
             source: "filesystem".into(),
             message: format!("创建本地数据目录失败：{cause}"),
         })?;
@@ -150,8 +168,8 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     match version {
-        3 => return Ok(()),
-        1 | 2 => backup_before_upgrade(path, version)?,
+        4 => return Ok(()),
+        1..=3 => backup_before_upgrade(path, version)?,
         0 => {
             // Version zero is only the initial, empty database. Never adopt unknown data.
             let populated: bool =
@@ -168,8 +186,11 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
     if version < 2 {
         tx.execute_batch(SCHEDULE_SCHEMA)?;
     }
-    tx.execute_batch(CALENDAR_SCHEMA)?;
-    tx.execute_batch(include_str!("../data/calendar.sql"))?;
+    if version < 3 {
+        tx.execute_batch(CALENDAR_SCHEMA)?;
+        tx.execute_batch(include_str!("../data/calendar.sql"))?;
+    }
+    tx.execute_batch(REPORT_SCHEMA)?;
     tx.commit()?;
     Ok(())
 }
@@ -202,7 +223,7 @@ mod tests {
             .filter(|f| f.file_name().to_string_lossy().starts_with("wisenote-v1-"));
         let backup = Connection::open(backups.next().unwrap().path()).unwrap();
         assert!(backups.next().is_none());
-        for (conn, version) in [(&db, 3), (&backup, 1)] {
+        for (conn, version) in [(&db, 4), (&backup, 1)] {
             assert_eq!(
                 conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                     .unwrap(),
@@ -244,6 +265,39 @@ mod tests {
                 .query_row("SELECT name FROM schedule", [], |r| r.get::<_, String>(0))
                 .unwrap(),
             "交接"
+        );
+    }
+
+    #[test]
+    fn version_three_upgrade_preserves_calendar_overrides_and_backs_up_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("wisenote.sqlite3");
+        let db = Connection::open(&file).unwrap();
+        for schema in [INITIAL_SCHEMA, SCHEDULE_SCHEMA, CALENDAR_SCHEMA] {
+            db.execute_batch(schema).unwrap();
+        }
+        db.execute_batch("INSERT INTO calendar_day_override VALUES ('CN','2026-12-01','holiday')")
+            .unwrap();
+        for _ in 0..2 {
+            let store = Store::open(&file).unwrap();
+            let manual: String = store
+                .connection
+                .query_row("SELECT status FROM calendar_day_override", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(manual, "holiday");
+        }
+        let backups: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("wisenote-v3-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        let backup = Connection::open(backups[0].path()).unwrap();
+        assert_eq!(
+            backup
+                .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            3
         );
     }
 

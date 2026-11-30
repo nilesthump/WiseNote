@@ -10,8 +10,16 @@ mod llm_commands;
 mod model_settings;
 mod models;
 mod preferences;
+mod report_commands;
+#[cfg(test)]
+mod report_ipc_tests;
+mod report_jobs;
+mod report_materials;
+mod report_store;
 mod schedule;
 mod schedule_commands;
+#[cfg(test)]
+mod test_endpoint;
 
 use database::Database;
 use models::AppInfo;
@@ -32,6 +40,9 @@ fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
         model_settings::get_model_settings,
         model_settings::set_model_setting,
         llm_commands::request_model_html,
+        report_commands::generate_report,
+        report_commands::get_report,
+        report_commands::get_report_status,
         preferences::get_preferences,
         preferences::set_region,
         preferences::set_language,
@@ -56,6 +67,7 @@ fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
             app.manage(llm::LlmTransport::new());
+            app.manage(report_commands::ReportJobs::default());
             app.manage(preferences::SettingsFile(app.path().app_config_dir()?));
             let database = Database::new(app.path().app_local_data_dir()?);
             if let Err(error) = database.initialize() {
@@ -82,7 +94,7 @@ mod tests {
     use tauri::ipc::{CallbackFn, InvokeBody};
     use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
 
-    fn request(command: &str, payload: &str) -> tauri::webview::InvokeRequest {
+    pub(super) fn request(command: &str, payload: &str) -> tauri::webview::InvokeRequest {
         tauri::webview::InvokeRequest {
             cmd: command.into(),
             callback: CallbackFn(0),

@@ -1,6 +1,5 @@
 import {
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,6 +14,7 @@ import { adjacentMonth, calendarWeeks, isCalendarMonth } from "./calendarDates";
 import { DewButton } from "./DewButton";
 import { errorMessage, openJournalWindow } from "./journal";
 import { openPageWindow } from "./pageWindow";
+import { ReportActions } from "./ReportActions";
 import { ScheduleZone } from "./ScheduleZone";
 import { dayBadge, dayDescription, useCalendarDays } from "./nationalCalendar";
 import {
@@ -87,55 +87,6 @@ function PeriodHeading({
       </button>
       {children}
     </header>
-  );
-}
-
-function ReportAction({
-  kind,
-  start,
-  children,
-}: {
-  kind: "周报" | "月报";
-  start: string;
-  children: ReactNode;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
-  return (
-    <div
-      className="report-action"
-      data-period-start={start}
-      onPointerEnter={() => setExpanded(true)}
-      onPointerLeave={(event) => {
-        if (!event.currentTarget.contains(document.activeElement))
-          setExpanded(false);
-      }}
-      onFocus={() => setExpanded(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
-          setExpanded(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setExpanded(false);
-      }}
-    >
-      <DewButton
-        className="period-dew"
-        aria-label={`${start} ${t(kind)}`}
-        aria-expanded={expanded}
-        aria-controls={expanded ? id : undefined}
-        onClick={() => setExpanded(true)}
-      >
-        {children}
-      </DewButton>
-      {expanded && (
-        <div id={id} className="report-options">
-          <DewButton disabled title={t("报告生成功能待开放")}>
-            {t(kind === "周报" ? "生成周报" : "生成月报")}
-          </DewButton>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -317,9 +268,9 @@ export function Calendar({
             <tr key={week[0].date}>
               <th scope="row">
                 {week[0].supported && (
-                  <ReportAction kind="周报" start={week[0].date}>
+                  <ReportActions kind="week" periodStart={week[0].date}>
                     {t("周报")}
-                  </ReportAction>
+                  </ReportActions>
                 )}
               </th>
               {week.map((day, column) => {
@@ -486,9 +437,9 @@ export function MonthPicker() {
             "month",
           );
           return reports ? (
-            <ReportAction key={month} kind="月报" start={`${month}-01`}>
+            <ReportActions key={month} kind="month" periodStart={`${month}-01`}>
               {monthName}
-            </ReportAction>
+            </ReportActions>
           ) : (
             <DewButton
               key={month}
