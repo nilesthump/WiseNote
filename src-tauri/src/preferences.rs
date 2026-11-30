@@ -19,7 +19,7 @@ impl Default for Preferences {
 pub(crate) struct SettingsFile(pub(crate) PathBuf);
 
 impl SettingsFile {
-    fn document(&self) -> Result<toml::Table, StorageError> {
+    pub(crate) fn document(&self) -> Result<toml::Table, StorageError> {
         match fs::read_to_string(self.0.join("settings.toml")) {
             Ok(text) => text.parse().map_err(|_| error("TOML", "设置文件格式无效")),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(toml::Table::new()),
@@ -42,6 +42,21 @@ impl SettingsFile {
         &self,
         change: impl FnOnce(&mut Preferences) -> Result<(), StorageError>,
     ) -> Result<Preferences, StorageError> {
+        self.update_document(|doc| {
+            let mut prefs = Self::general(doc)?;
+            change(&mut prefs)?;
+            doc.insert(
+                "general".into(),
+                toml::Value::try_from(&prefs).map_err(|e| error("TOML", e.to_string()))?,
+            );
+            Ok(prefs)
+        })
+    }
+
+    pub(crate) fn update_document<T>(
+        &self,
+        change: impl FnOnce(&mut toml::Table) -> Result<T, StorageError>,
+    ) -> Result<T, StorageError> {
         let io = |e: std::io::Error| error("filesystem", e.to_string());
         fs::create_dir_all(&self.0).map_err(io)?;
         let lock = File::options()
@@ -53,19 +68,14 @@ impl SettingsFile {
             .map_err(io)?;
         lock.lock().map_err(io)?;
         let mut doc = self.document()?;
-        let mut prefs = Self::general(&doc)?;
-        change(&mut prefs)?;
-        doc.insert(
-            "general".into(),
-            toml::Value::try_from(&prefs).map_err(|e| error("TOML", e.to_string()))?,
-        );
+        let result = change(&mut doc)?;
         let content = toml::to_string(&doc).map_err(|e| error("TOML", e.to_string()))?;
         let mut tmp = tempfile::NamedTempFile::new_in(&self.0).map_err(io)?;
         tmp.write_all(content.as_bytes()).map_err(io)?;
         tmp.as_file().sync_all().map_err(io)?;
         tmp.persist(self.0.join("settings.toml"))
             .map_err(|e| io(e.error))?;
-        Ok(prefs)
+        Ok(result)
     }
 }
 
