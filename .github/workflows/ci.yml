@@ -1,0 +1,22 @@
+name: Windows CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: windows-validation
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Verify PR originates from this repository's dev branch
+        if: github.event_name == 'pull_request' && (github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository)
+        shell: pwsh
+        run: throw "Only a dev to main pull request from this repository can merge."
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/validate-windows

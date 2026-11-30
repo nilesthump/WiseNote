@@ -1,0 +1,26 @@
+name: Validate Windows
+description: Install the pinned toolchain and run the repository validation contract
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .node-version
+    - name: Install pinned package manager
+      shell: pwsh
+      run: |
+        $manager = (Get-Content -Raw package.json | ConvertFrom-Json).packageManager
+        if ($manager -notmatch '^pnpm@\d+\.\d+\.\d+$') { throw "Expected a pinned pnpm version" }
+        $tools = Join-Path $env:RUNNER_TEMP 'wisenote-pnpm'
+        npm install --global --prefix $tools $manager
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $tools >> $env:GITHUB_PATH
+    - name: Install locked frontend dependencies
+      shell: pwsh
+      run: pnpm install --frozen-lockfile
+    - name: Activate pinned Rust toolchain
+      shell: pwsh
+      run: rustup show active-toolchain
+    - name: Validate and build NSIS installer
+      shell: pwsh
+      run: ./scripts/validate.ps1
