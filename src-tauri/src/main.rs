@@ -5,6 +5,9 @@ mod calendar_commands;
 mod database;
 mod journal;
 mod journal_commands;
+mod llm;
+mod llm_commands;
+mod model_settings;
 mod models;
 mod preferences;
 mod schedule;
@@ -26,6 +29,9 @@ fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
 fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         get_app_info,
+        model_settings::get_model_settings,
+        model_settings::set_model_setting,
+        llm_commands::request_model_html,
         preferences::get_preferences,
         preferences::set_region,
         preferences::set_language,
@@ -49,6 +55,7 @@ fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
 fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
+            app.manage(llm::LlmTransport::new());
             app.manage(preferences::SettingsFile(app.path().app_config_dir()?));
             let database = Database::new(app.path().app_local_data_dir()?);
             if let Err(error) = database.initialize() {
@@ -101,6 +108,41 @@ mod tests {
             .unwrap();
         assert_eq!(info.name, app.package_info().name);
         assert_eq!(info.version, app.package_info().version.to_string());
+    }
+
+    #[test]
+    fn model_commands_use_the_saved_configuration_and_reject_empty_material() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = commands(mock_builder())
+            .manage(preferences::SettingsFile(dir.path().into()))
+            .manage(llm::LlmTransport::new())
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let call = |cmd, args| get_ipc_response(&window, request(cmd, args));
+        let empty = r#"{"request":{"kind":"day","periodStart":"2026-12-01","language":"en","material":" "}}"#;
+        let material = r#"{"request":{"kind":"day","periodStart":"2026-12-01","language":"en","material":"fixture"}}"#;
+        assert_eq!(
+            call("request_model_html", empty).unwrap_err()["source"],
+            "报告素材"
+        );
+        assert_eq!(
+            call("request_model_html", material).unwrap_err()["source"],
+            "settings"
+        );
+        call(
+            "set_model_setting",
+            r#"{"request":{"field":"baseUrl","value":"https://example.test/v1/"}}"#,
+        )
+        .unwrap();
+        let settings: models::ModelSettings = call("get_model_settings", "{}")
+            .unwrap()
+            .deserialize()
+            .unwrap();
+        assert_eq!(settings.base_url, "https://example.test/v1");
+        assert_eq!(settings.key_status, "missing");
     }
 
     #[test]
