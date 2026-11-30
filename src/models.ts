@@ -1,5 +1,38 @@
 // Generated from openapi.yaml. Run pnpm models after editing the contract.
 
+export interface ModelSettings {
+  baseUrl: string;
+  /**
+   * missing、ready 或 unreadable
+   */
+  keyStatus: string;
+  model: string;
+}
+
+export interface ModelSettingUpdate {
+  /**
+   * baseUrl、model 或 apiKey
+   */
+  field: string;
+  value: string;
+}
+
+export interface ModelRequest {
+  /**
+   * day、week 或 month
+   */
+  kind: string;
+  /**
+   * 生成时的界面语言
+   */
+  language: string;
+  /**
+   * 已按本次报告周期选取的素材
+   */
+  material: string;
+  periodStart: Date;
+}
+
 export interface Preferences {
   country: string;
   language: string;

@@ -3,6 +3,40 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelSettings {
+    pub base_url: String,
+
+    /// missing、ready 或 unreadable
+    pub key_status: String,
+
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelSettingUpdate {
+    /// baseUrl、model 或 apiKey
+    pub field: String,
+
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelRequest {
+    /// day、week 或 month
+    pub kind: String,
+
+    /// 生成时的界面语言
+    pub language: String,
+
+    /// 已按本次报告周期选取的素材
+    pub material: String,
+
+    pub period_start: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub country: String,
 

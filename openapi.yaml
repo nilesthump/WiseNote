@@ -258,6 +258,54 @@ paths:
                 }
         default:
           $ref: "#/components/responses/Error"
+  /get_model_settings:
+    get:
+      operationId: get_model_settings
+      description: 读取模型连接设置及当前用户的密钥可用状态
+      responses:
+        "200":
+          $ref: "#/components/responses/ModelSettingsResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /set_model_setting:
+    post:
+      operationId: set_model_setting
+      description: 更新单个已编辑字段，空密钥表示显式删除
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ModelSettingUpdate" }
+      responses:
+        "200":
+          $ref: "#/components/responses/ModelSettingsResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /request_model_html:
+    post:
+      operationId: request_model_html
+      description: 按报告类型和周期合并调用，使用当前配置将已选素材提交到模型
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ModelRequest" }
+      responses:
+        "200":
+          description: 模型生成的 HTML，供报告模块处理
+          content:
+            application/json:
+              schema: { type: string }
+        default:
+          $ref: "#/components/responses/Error"
   /get_preferences:
     get:
       operationId: get_preferences
@@ -381,6 +429,11 @@ paths:
           $ref: "#/components/responses/Error"
 components:
   responses:
+    ModelSettingsResult:
+      description: 模型服务地址、模型名和密钥状态
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ModelSettings" }
     Entry:
       description: 已保存的日志
       content:
@@ -394,6 +447,30 @@ components:
           schema:
             $ref: "#/components/schemas/StorageError"
   schemas:
+    ModelSettings:
+      type: object
+      additionalProperties: false
+      required: [baseUrl, model, keyStatus]
+      properties:
+        baseUrl: { type: string }
+        model: { type: string }
+        keyStatus: { type: string, description: "missing、ready 或 unreadable" }
+    ModelSettingUpdate:
+      type: object
+      additionalProperties: false
+      required: [field, value]
+      properties:
+        field: { type: string, description: "baseUrl、model 或 apiKey" }
+        value: { type: string, writeOnly: true }
+    ModelRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, periodStart, language, material]
+      properties:
+        kind: { type: string, description: "day、week 或 month" }
+        periodStart: { type: string, format: date }
+        language: { type: string, description: 生成时的界面语言 }
+        material: { type: string, description: 已按本次报告周期选取的素材 }
     Preferences:
       type: object
       additionalProperties: false
