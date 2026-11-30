@@ -65,8 +65,8 @@ function Assert-InstalledVersion($directory, $version) {
     }
 }
 
-function Invoke-SilentInstaller($file) {
-    $process = Start-Process -FilePath $file -ArgumentList '/S' -WindowStyle Hidden -PassThru
+function Invoke-SilentInstaller($file, [string]$arguments = '/S') {
+    $process = Start-Process -FilePath $file -ArgumentList $arguments -WindowStyle Hidden -PassThru
     try {
         if (-not $process.WaitForExit(120000)) {
             $process.Kill()
@@ -101,7 +101,11 @@ try {
     Write-Host "Installed into the selected directory, reopened the journal, and upgraded $baselineVersion to $($config.version) with the journal intact."
 } finally {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldArguments
-    if (Test-Path -LiteralPath "$chosen/uninstall.exe") { Invoke-SilentInstaller "$chosen/uninstall.exe" }
+    if (Test-Path -LiteralPath "$chosen/uninstall.exe") {
+        # Run the NSIS uninstaller in place and wait for it before removing its directory.
+        Invoke-SilentInstaller "$chosen/uninstall.exe" "/S _?=$chosen"
+        if (Test-Path -LiteralPath $uninstallKey) { throw 'Uninstall left the application registered' }
+    }
     # Only delete this invocation's GUID-named temporary build and installation.
     $resolved = (Resolve-Path -LiteralPath $work).Path
     if ((Split-Path $resolved) -ne $tempRoot -or (Split-Path $resolved -Leaf) -notmatch '^wisenote-ship-[a-f0-9]{32}$') {

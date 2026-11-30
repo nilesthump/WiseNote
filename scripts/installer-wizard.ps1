@@ -3,7 +3,6 @@
 if (-not ('WiseNote.SetupDialog' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 

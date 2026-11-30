@@ -1,6 +1,6 @@
 # 当前进度 · 26.12.0
 
-本轮从 `57eba3e` 领取 SHIP 安装升级与发布。已核对远端 main 包含 RPT 的合入提交，本轮一并验收用户在安装向导中选择目录的操作。
+26.12.0 的最后一项任务是 [SHIP 安装升级与发布](../26.12.0/evidence/ship.md)，领取基线为 RPT 的远端 main 合入提交 `57eba3e`。安装目录选择、覆盖升级和版本门禁由 [PR #10](https://github.com/nilesthump/WiseNote/pull/10) 交付。版本交接以 [v26.12.0 正式发布记录](https://github.com/nilesthump/WiseNote/releases/tag/v26.12.0) 为准。
 
 INIT 已完成。[PR #1](https://github.com/nilesthump/WiseNote/pull/1) 的 Windows CI 通过，远端 main 已包含合入提交 `a0b187d`。
 
