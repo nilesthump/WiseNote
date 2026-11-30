@@ -96,9 +96,13 @@ export function MainSidebar({
   );
 }
 
-function WindowActions({ onError }: { onError: (message: string) => void }) {
-  const [maximized, setMaximized] = useState(false);
+function useWindowMaximized(
+  desktop: boolean,
+  onError: (message: string) => void,
+) {
+  const [maximized, setMaximized] = useState<boolean>();
   useEffect(() => {
+    if (!desktop) return;
     const win = getCurrentWindow();
     let live = true;
     const refresh = () =>
@@ -110,16 +114,25 @@ function WindowActions({ onError }: { onError: (message: string) => void }) {
         .catch((cause) => {
           if (live) onError(String(cause));
         });
-    void refresh();
     const subscription = win
       .onResized(refresh)
       .catch((cause) => onError(String(cause)));
+    void subscription.then(refresh);
     return () => {
       live = false;
       void subscription.then((unlisten) => unlisten?.());
     };
-  }, [onError]);
+  }, [desktop, onError]);
+  return maximized;
+}
 
+function WindowActions({
+  maximized,
+  onError,
+}: {
+  maximized: boolean;
+  onError: (message: string) => void;
+}) {
   const win = getCurrentWindow();
   const actions = [
     ["minimize", "最小化", () => win.minimize()],
@@ -212,6 +225,7 @@ export function WindowShell({
 }) {
   const [error, setError] = useState("");
   const desktop = isTauri();
+  const maximized = useWindowMaximized(desktop, setError);
   return (
     <div className="window-shell">
       {controlBar === undefined ? (
@@ -221,7 +235,11 @@ export function WindowShell({
               {title}
             </span>
           }
-          right={desktop && <WindowActions onError={setError} />}
+          right={
+            desktop && (
+              <WindowActions maximized={!!maximized} onError={setError} />
+            )
+          }
         />
       ) : (
         controlBar
@@ -244,7 +262,7 @@ export function WindowShell({
           窗口操作失败 · {error}
         </p>
       )}
-      {desktop && <ResizeEdges onError={setError} />}
+      {maximized === false && <ResizeEdges onError={setError} />}
     </div>
   );
 }
