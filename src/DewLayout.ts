@@ -24,27 +24,36 @@ export function expandDew(
   index: number,
   extent: number,
   maxScale: number,
+  pushRatio = 0,
 ) {
   const offsets = items.map(() => 0);
   const active = items[index];
   if (!active?.movable || !active.size) return { scale: 1, offsets };
+  const roomBefore = freeSpace(items, index, -1, extent);
+  const roomAfter = freeSpace(items, index, 1, extent);
   const growth = Math.max(
     0,
-    Math.min(
-      (active.size * (maxScale - 1)) / 2,
-      freeSpace(items, index, -1, extent),
-      freeSpace(items, index, 1, extent),
-    ),
+    Math.min((active.size * maxScale - active.size) / 2, roomBefore, roomAfter),
   );
-  let left = active.start - growth;
-  for (let i = index - 1; i >= 0 && items[i].movable; i--) {
-    offsets[i] = Math.min(0, left - items[i].start - items[i].size);
-    left = items[i].start + offsets[i];
+  function pushNeighbours(direction: -1 | 1, room: number) {
+    let travel = growth;
+    for (let i = index + direction; items[i]?.movable; i += direction) {
+      const previous = items[i - direction];
+      const next = items[i];
+      const gap =
+        direction < 0
+          ? previous.start - next.start - next.size
+          : next.start - previous.start - previous.size;
+      if (travel <= gap) break;
+      // Only the initial contact adds momentum. Subsequent gaps absorb it.
+      if (i === index + direction) {
+        travel = Math.min(room, travel + active.size * pushRatio);
+      }
+      travel -= gap;
+      offsets[i] = direction * travel;
+    }
   }
-  let right = active.start + active.size + growth;
-  for (let i = index + 1; i < items.length && items[i].movable; i++) {
-    offsets[i] = Math.max(0, right - items[i].start);
-    right = items[i].start + items[i].size + offsets[i];
-  }
+  pushNeighbours(-1, roomBefore);
+  pushNeighbours(1, roomAfter);
   return { scale: 1 + (growth * 2) / active.size, offsets };
 }

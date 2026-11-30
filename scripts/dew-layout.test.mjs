@@ -27,3 +27,14 @@ test("leaving the controls restores all buttons to their layout positions", () =
     scale: 1,
   });
 });
+
+test("a collision pushes a chain, using the free space on each side independently", () => {
+  const items = [item(6), item(47), item(88), item(131)];
+  const { offsets } = expandDew(items, 1, 210, 1.3, 0.6);
+  assert.deepEqual(offsets, [-6, 0, 29, 26]);
+});
+
+test("the extra push needs contact and stops at a fixed neighbour", () => {
+  const items = [item(4), item(70), item(111), item(161, false)];
+  assert.deepEqual(expandDew(items, 1, 220, 1.3, 0.6).offsets, [0, 0, 10, 0]);
+});
