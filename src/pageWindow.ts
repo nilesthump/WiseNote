@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 export async function openPageWindow(
@@ -5,6 +6,8 @@ export async function openPageWindow(
   title: string,
   params: URLSearchParams,
 ) {
+  if (!isTauri()) throw new Error("请在桌面应用中打开独立窗口。");
+  params.set("title", title);
   const win = new WebviewWindow(`${prefix}-${crypto.randomUUID()}`, {
     title,
     url: `index.html?${params}`,

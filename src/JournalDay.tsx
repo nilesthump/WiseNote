@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { JournalSummary } from "./models";
 import { JournalList } from "./JournalList";
+import { DewButton } from "./DewButton";
 import {
   errorMessage,
   journal,
@@ -58,7 +59,6 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
   const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<JournalSummary>();
 
   useEffect(() => {
@@ -69,7 +69,6 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
   useEffect(() => {
     return onJournalChange((change) => {
       if (change.entryDate !== entryDate) return;
-      setNotice(change.message);
       setRevision((n) => n + 1);
     });
   }, [entryDate]);
@@ -85,11 +84,9 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
 
   async function remove(entry: JournalSummary) {
     setActionError("");
-    setNotice("");
     try {
       await journal.remove({ entryDate, id: entry.id });
       setRevision((n) => n + 1);
-      setNotice("已删除日志");
       notifyJournalChange(entryDate, "已删除日志");
     } catch (cause) {
       setActionError(errorMessage(cause));
@@ -118,11 +115,6 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
           {actionError}
         </p>
       )}
-      {notice && (
-        <p className="feedback" role="status">
-          {notice}
-        </p>
-      )}
       <JournalList
         key={`${entryDate}:${revision}:${search}`}
         entryDate={entryDate}
@@ -131,9 +123,10 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
         onDelete={setSelected}
       />
       <div className="actions">
-        <button className="action primary" onClick={() => openEditor()}>
-          新增日志
-        </button>
+        <DewButton onClick={() => openEditor()}>新增日志</DewButton>
+        <DewButton disabled title="此开发版本尚未开放报告生成">
+          生成日报
+        </DewButton>
       </div>
       {selected && (
         <DeleteDialog

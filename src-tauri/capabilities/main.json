@@ -1,7 +1,7 @@
 {
   "identifier": "main-window",
-  "description": "主窗口和日志窗口的标题栏与窗口创建",
-  "windows": ["main", "journal-*"],
+  "description": "业务窗口的窗口控制、页面导航与主屏通知",
+  "windows": ["main", "journal-*", "calendar-*", "page-*"],
   "permissions": [
     "core:webview:allow-create-webview-window",
     "core:window:allow-minimize",
@@ -10,6 +10,9 @@
     "core:window:allow-is-maximized",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-primary-monitor",
+    "core:window:allow-get-all-windows",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]
