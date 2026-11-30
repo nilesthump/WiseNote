@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { calendarLabel, t } from "./i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { businessDate } from "./businessDate";
 import { adjacentMonth, calendarWeeks, isCalendarMonth } from "./calendarDates";
@@ -15,6 +16,7 @@ import { DewButton } from "./DewButton";
 import { errorMessage, openJournalWindow } from "./journal";
 import { openPageWindow } from "./pageWindow";
 import { ScheduleZone } from "./ScheduleZone";
+import { dayBadge, dayDescription, useCalendarDays } from "./nationalCalendar";
 import {
   layoutSchedules,
   scheduleCapacity,
@@ -27,12 +29,13 @@ import "./calendar.css";
 
 type PickerMode = "calendar" | "reports";
 const selectionChannel = "wisenote-calendar-month";
-const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+// Jan 2, 2000 was a Sunday. Keep the grid order independent of the UI locale.
+const weekdays = Array.from(
+  { length: 7 },
+  (_, index) => new Date(Date.UTC(2000, 0, index + 2)),
+);
 
-export function openMonthPicker(
-  mode: PickerMode,
-  month = businessDate().slice(0, 7),
-) {
+export function openMonthPicker(mode: PickerMode, month: string) {
   return openPageWindow(
     "calendar",
     mode === "calendar" ? "年历" : "查看月报",
@@ -59,7 +62,7 @@ function PeriodHeading({
     <header className="period-heading">
       <button
         type="button"
-        aria-label={`上一${unit}`}
+        aria-label={t(unit === "月" ? "上一个月" : "上一年")}
         disabled={!previous}
         onClick={previous}
       >
@@ -68,7 +71,7 @@ function PeriodHeading({
       <h1>
         <button
           type="button"
-          title={unit === "月" ? "选择月份" : "选择年份"}
+          title={t(unit === "月" ? "选择月份" : "选择年份")}
           onClick={onTitle}
         >
           {label}
@@ -76,7 +79,7 @@ function PeriodHeading({
       </h1>
       <button
         type="button"
-        aria-label={`下一${unit}`}
+        aria-label={t(unit === "月" ? "下一个月" : "下一年")}
         disabled={!next}
         onClick={next}
       >
@@ -118,7 +121,7 @@ function ReportAction({
     >
       <DewButton
         className="period-dew"
-        aria-label={`${start} ${kind}`}
+        aria-label={`${start} ${t(kind)}`}
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
         onClick={() => setExpanded(true)}
@@ -127,8 +130,8 @@ function ReportAction({
       </DewButton>
       {expanded && (
         <div id={id} className="report-options">
-          <DewButton disabled title="报告生成功能待开放">
-            生成{kind}
+          <DewButton disabled title={t("报告生成功能待开放")}>
+            {t(kind === "周报" ? "生成周报" : "生成月报")}
           </DewButton>
         </div>
       )}
@@ -178,7 +181,7 @@ function ScheduleBar({
     <DewButton
       className="schedule-bar"
       title={[startTime, endTime, name].filter(Boolean).join(" ")}
-      aria-label={`日程详情 · ${name}`}
+      aria-label={t("日程详情 · {name}", { name })}
       backgroundColor={`hsl(${(id * 67) % 360} 75% 84%)`}
       // Anchor the strip in its first date cell and include the gaps it crosses.
       width={`calc(${span * 100}% + ${span - 1} * var(--day-gap) - 2 * var(--bar-inset))`}
@@ -201,9 +204,11 @@ function ScheduleBar({
 }
 
 export function Calendar({
+  country,
   zone,
   onZoneChange,
 }: {
+  country: string;
   zone: string;
   onZoneChange: (zone: string) => void;
 }) {
@@ -214,6 +219,11 @@ export function Calendar({
   const [capacity, setCapacity] = useState(1);
   const weeks = useMemo(() => calendarWeeks(month), [month]);
   const days = weeks.flat().filter((day) => day.supported);
+  const national = useCalendarDays(
+    country,
+    days[0].date,
+    days[days.length - 1].date,
+  );
   const calendar = useCalendarSchedules(
     days[0].date,
     days[days.length - 1].date,
@@ -261,7 +271,7 @@ export function Calendar({
   }
 
   return (
-    <section className="calendar-page main-calendar" aria-label="日历">
+    <section className="calendar-page main-calendar" aria-label={t("日历")}>
       <PeriodHeading
         label={month}
         unit="月"
@@ -270,12 +280,15 @@ export function Calendar({
         onTitle={() => void openPage(openMonthPicker("calendar", month))}
       />
       <ScheduleZone zone={zone} onChange={onZoneChange} />
-      {(error || calendar.error) && (
+      {(error || calendar.error || national.error) && (
         <p role="alert" className="feedback error">
-          {error || calendar.error}
+          {error || calendar.error || national.error}
         </p>
       )}
-      <table className="calendar-table" aria-label={`${month} 日历`}>
+      <table
+        className="calendar-table"
+        aria-label={t("{month} 日历", { month })}
+      >
         <colgroup>
           <col className="report-column" />
           <col span={7} />
@@ -284,9 +297,17 @@ export function Calendar({
           <tr>
             <td />
             {weekdays.map((day) => (
-              <th scope="col" key={day}>
-                <span className="weekday-prefix">星期</span>
-                {day}
+              <th
+                scope="col"
+                key={day.getTime()}
+                aria-label={calendarLabel(day, "weekday")}
+              >
+                <span className="weekday-full">
+                  {calendarLabel(day, "weekday")}
+                </span>
+                <span className="weekday-short">
+                  {calendarLabel(day, "shortWeekday")}
+                </span>
               </th>
             ))}
           </tr>
@@ -297,41 +318,58 @@ export function Calendar({
               <th scope="row">
                 {week[0].supported && (
                   <ReportAction kind="周报" start={week[0].date}>
-                    周报
+                    {t("周报")}
                   </ReportAction>
                 )}
               </th>
-              {week.map((day, column) => (
-                <td key={day.date} className="date-cell">
-                  <DewButton
-                    className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
-                    disabled={!day.supported}
-                    aria-label={day.date}
-                    aria-current={day.date === today ? "date" : undefined}
-                    onClick={() =>
-                      void openPage(openJournalWindow("day", day.date))
-                    }
-                  >
-                    {day.day}
-                  </DewButton>
-                  <div
-                    className="schedule-tracks"
-                    ref={weekIndex === 0 && column === 0 ? tracks : undefined}
-                  >
-                    {segments[weekIndex]
-                      .filter((segment) => segment.column === column)
-                      .map((segment) => (
-                        <ScheduleBar
-                          key={segment.id}
-                          segment={segment}
-                          onOpen={() =>
-                            void openPage(openSchedule(segment.id, zone))
-                          }
-                        />
-                      ))}
-                  </div>
-                </td>
-              ))}
+              {week.map((day, column) => {
+                const record = national.days?.get(day.date);
+                const badge = dayBadge(record);
+                return (
+                  <td key={day.date} className="date-cell">
+                    <DewButton
+                      className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
+                      disabled={!day.supported}
+                      aria-label={day.date}
+                      title={
+                        record
+                          ? day.date + " · " + dayDescription(record)
+                          : day.date
+                      }
+                      aria-current={day.date === today ? "date" : undefined}
+                      onClick={() =>
+                        void openPage(openJournalWindow("day", day.date))
+                      }
+                    >
+                      {day.day}
+                      {badge && (
+                        <small
+                          className="day-badge"
+                          data-kind={record?.effectiveKind}
+                        >
+                          {badge}
+                        </small>
+                      )}
+                    </DewButton>
+                    <div
+                      className="schedule-tracks"
+                      ref={weekIndex === 0 && column === 0 ? tracks : undefined}
+                    >
+                      {segments[weekIndex]
+                        .filter((segment) => segment.column === column)
+                        .map((segment) => (
+                          <ScheduleBar
+                            key={segment.id}
+                            segment={segment}
+                            onOpen={() =>
+                              void openPage(openSchedule(segment.id, zone))
+                            }
+                          />
+                        ))}
+                    </div>
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -362,7 +400,7 @@ function YearSelector({
       }}
     >
       <label>
-        年份
+        {t("年份")}
         <input
           type="number"
           min="1"
@@ -374,10 +412,10 @@ function YearSelector({
         />
       </label>
       <button type="submit" className="action">
-        确定
+        {t("确定")}
       </button>
       <button type="button" className="action" onClick={onCancel}>
-        取消
+        {t("取消")}
       </button>
     </form>
   );
@@ -413,7 +451,7 @@ export function MonthPicker() {
   return (
     <section
       className="calendar-page month-picker"
-      aria-label={reports ? "查看月报" : "年历"}
+      aria-label={t(reports ? "查看月报" : "年历")}
     >
       <PeriodHeading
         label={yearLabel}
@@ -443,9 +481,13 @@ export function MonthPicker() {
         {Array.from({ length: 12 }, (_, index) => {
           const number = index + 1;
           const month = `${yearLabel}-${String(number).padStart(2, "0")}`;
+          const monthName = calendarLabel(
+            new Date(Date.UTC(2000, index, 1)),
+            "month",
+          );
           return reports ? (
             <ReportAction key={month} kind="月报" start={`${month}-01`}>
-              {number} 月
+              {monthName}
             </ReportAction>
           ) : (
             <DewButton
@@ -454,7 +496,7 @@ export function MonthPicker() {
               aria-label={month}
               onClick={() => void chooseMonth(month)}
             >
-              {number} 月
+              {monthName}
             </DewButton>
           );
         })}

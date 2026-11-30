@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   getAllWindows,
   getCurrentWindow,
@@ -17,20 +18,22 @@ async function createBubbleWindow(text: string, options: BubbleOptions) {
     getAllWindows(),
     primaryMonitor(),
   ]);
-  if (!monitor) throw new Error("无法定位桌面主屏幕");
+  if (!monitor) throw new Error(t("无法定位桌面主屏幕"));
   const slot = availableBubbleSlot(windows.map((win) => win.label));
   const scale = monitor.scaleFactor;
   const frame = bubbleFrame(monitor.workArea, scale, slot);
   const params = new URLSearchParams({
     view: "bubble",
     text,
+    dismiss: t("点击关闭提示"),
+    language: document.documentElement.lang,
     rising: String(options.rising ?? true),
     x: String(frame.x),
     start: String(frame.start),
     top: String(frame.top),
   });
   const win = new WebviewWindow(`bubble-${slot}-${crypto.randomUUID()}`, {
-    title: "智记提示",
+    title: t("智记提示"),
     url: `index.html?${params}`,
     x: frame.x / scale,
     y: frame.start / scale,

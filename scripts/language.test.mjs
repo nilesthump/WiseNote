@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calendarLabel, setLanguage, t } from "../src/i18n.ts";
+import { testInEdge } from "./edge-fixture.mjs";
+
+test("local language packs interpolate values once and fall back to Simplified Chinese", () => {
+  const sunday = new Date("2026-11-29T00:00:00Z");
+  setLanguage("en");
+  assert.equal(calendarLabel(sunday, "weekday"), "Sunday");
+  assert.equal(t("生成日报"), "Generate daily report");
+  setLanguage("fr", { "删除“{title}”": "Supprimer « {title} »" });
+  assert.equal(
+    t("删除“{title}”", { title: "<b>{title}</b>" }),
+    "Supprimer « <b>{title}</b> »",
+  );
+  assert.equal(t("设置"), "设置");
+  assert.equal(t("constructor"), "constructor");
+  assert.equal(calendarLabel(sunday, "weekday"), "dimanche");
+  setLanguage("invalid_locale");
+  assert.equal(calendarLabel(sunday, "weekday"), "星期日");
+  setLanguage("zh-CN");
+  assert.equal(calendarLabel(sunday, "weekday"), "星期日");
+  assert.equal(t("删除“{title}”", { title: "正文" }), "删除“正文”");
+});
+
+async function changeEditorLanguage() {
+  history.replaceState(null, "", "?view=new-schedule&title=新增日程");
+  const { mockIPC, mockWindows } =
+    await import("/node_modules/@tauri-apps/api/mocks.js");
+  mockWindows("page-language");
+  window.isTauri = true;
+  let language = "zh-CN";
+  mockIPC(
+    (cmd) => {
+      if (cmd === "get_preferences")
+        return {
+          language,
+          country: "CN",
+          zone: "Asia/Shanghai",
+          packs: [
+            {
+              locale: "fr",
+              name: "Français",
+              messages: { 新增日程: "Nouvel événement" },
+            },
+          ],
+        };
+      if (cmd === "get_app_info") return { name: "WiseNote", version: "test" };
+      return false;
+    },
+    { shouldMockEvents: true },
+  );
+  await import("/src/main.tsx");
+  const waitFor = async (predicate) => {
+    for (let i = 0; i < 120; i++) {
+      if (predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw Error("The editor did not reflect the selected language");
+  };
+  await waitFor(() => document.querySelector("h1")?.textContent === "新增日程");
+  const name = document.querySelector(".schedule-editor input");
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+    name,
+    "草稿 {name}",
+  );
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  const channel = new BroadcastChannel("wisenote-preferences");
+  language = "en";
+  channel.postMessage(null);
+  await waitFor(() => document.documentElement.lang === "en");
+  if (
+    document.title !== "New event" ||
+    !document.querySelector('input[aria-label="Start time (year)"]') ||
+    !document
+      .querySelector(".schedule-range-help")
+      .textContent.startsWith("Enter both")
+  )
+    throw Error(
+      "Window title, time controls or validation feedback did not switch to English",
+    );
+  language = "fr";
+  channel.postMessage(null);
+  await waitFor(
+    () => document.querySelector("h1").textContent === "Nouvel événement",
+  );
+  channel.close();
+  if (
+    document.querySelector(".schedule-editor input").value !== "草稿 {name}" ||
+    !document.querySelector('input[aria-label="开始时间年"]')
+  )
+    throw Error(
+      "Switching to a partial language pack lost the draft or fallback labels",
+    );
+}
+
+testInEdge(
+  "open editors adopt the saved language without losing their draft",
+  changeEditorLanguage,
+);

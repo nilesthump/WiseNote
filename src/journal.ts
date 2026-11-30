@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { openPageWindow } from "./pageWindow";
 import type {
@@ -17,7 +18,13 @@ async function invokeJournal<T>(
   try {
     return await invoke<T>(command, args);
   } catch (cause) {
-    throw new Error(`${operation}失败 · ${errorMessage(cause)}`, { cause });
+    throw new Error(
+      t("{operation}失败 · {error}", {
+        operation: t(operation),
+        error: errorMessage(cause),
+      }),
+      { cause },
+    );
   }
 }
 
@@ -48,8 +55,8 @@ export const journal = {
 
 export function errorMessage(cause: unknown) {
   if (cause && typeof cause === "object" && "message" in cause) {
-    const source = "source" in cause ? `${cause.source} · ` : "";
-    return source + String(cause.message);
+    const source = "source" in cause ? `${t(String(cause.source))} · ` : "";
+    return source + t(String(cause.message));
   }
   return String(cause);
 }
@@ -82,5 +89,5 @@ export function onJournalChange(receive: (change: JournalChange) => void) {
 }
 
 export function notifyJournalChange(entryDate: string, message: string) {
-  journalChanges.postMessage({ entryDate, message });
+  journalChanges.postMessage({ entryDate, message: t(message) });
 }

@@ -156,6 +156,7 @@
   height: 100%;
   padding: 0.4em 0;
   font-size: inherit;
+  overflow-wrap: anywhere;
 }
 .report-options {
   position: absolute;
@@ -204,9 +205,14 @@
 .year-selector input {
   width: 6.5rem;
 }
-@container (max-width: 26rem) {
-  .weekday-prefix {
-    position: absolute;
-    clip-path: inset(50%);
+.weekday-short {
+  display: none;
+}
+@container (max-width: 40rem) {
+  .weekday-full {
+    display: none;
+  }
+  .weekday-short {
+    display: inline;
   }
 }

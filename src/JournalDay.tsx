@@ -1,6 +1,8 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { JournalSummary } from "./models";
 import { JournalList } from "./JournalList";
+import { DayStatus } from "./DayStatus";
 import { DewButton } from "./DewButton";
 import {
   errorMessage,
@@ -33,7 +35,7 @@ function DeleteDialog({
         if (!busy) onCancel();
       }}
     >
-      <h2 id="confirm-title">删除这条日志？</h2>
+      <h2 id="confirm-title">{t("删除这条日志？")}</h2>
       <p>{entry.title}</p>
       <div className="actions">
         <button
@@ -44,17 +46,23 @@ function DeleteDialog({
             void onDelete();
           }}
         >
-          确认删除
+          {t("确认删除")}
         </button>
         <button autoFocus className="action" disabled={busy} onClick={onCancel}>
-          取消
+          {t("取消")}
         </button>
       </div>
     </dialog>
   );
 }
 
-export function JournalDay({ entryDate }: { entryDate: string }) {
+export function JournalDay({
+  entryDate,
+  country,
+}: {
+  entryDate: string;
+  country: string;
+}) {
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [revision, setRevision] = useState(0);
@@ -98,14 +106,15 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
   return (
     <main className="journal-page">
       <div className="page-heading">
-        <p>日期详情</p>
+        <p>{t("日期详情")}</p>
         <h1>{entryDate}</h1>
       </div>
+      <DayStatus key={country} country={country} day={entryDate} />
       <label>
-        搜索日志
+        {t("搜索日志")}
         <input
           type="search"
-          placeholder="搜索标题或正文"
+          placeholder={t("搜索标题或正文")}
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -123,9 +132,9 @@ export function JournalDay({ entryDate }: { entryDate: string }) {
         onDelete={setSelected}
       />
       <div className="actions">
-        <DewButton onClick={() => openEditor()}>新增日志</DewButton>
-        <DewButton disabled title="此开发版本尚未开放报告生成">
-          生成日报
+        <DewButton onClick={() => openEditor()}>{t("新增日志")}</DewButton>
+        <DewButton disabled title={t("此开发版本尚未开放报告生成")}>
+          {t("生成日报")}
         </DewButton>
       </div>
       {selected && (

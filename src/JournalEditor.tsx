@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { errorMessage, journal, notifyJournalChange } from "./journal";
@@ -57,7 +58,9 @@ export function JournalEditor({
     try {
       await getCurrentWindow().close();
     } catch (cause) {
-      setError(`日志已保存，请关闭窗口。 ${errorMessage(cause)}`);
+      setError(
+        t("日志已保存，请关闭窗口。 {error}", { error: errorMessage(cause) }),
+      );
     }
   }
 
@@ -65,7 +68,7 @@ export function JournalEditor({
     <main className="journal-page">
       <div className="page-heading">
         <p>{entryDate}</p>
-        <h1>{id === undefined ? "新增日志" : "日志详情"}</h1>
+        <h1>{t(id === undefined ? "新增日志" : "日志详情")}</h1>
       </div>
       {error && (
         <p className="feedback error" role="alert">
@@ -75,15 +78,15 @@ export function JournalEditor({
       {!ready ? (
         error ? (
           <button className="action" onClick={() => setRetry((n) => n + 1)}>
-            重新读取
+            {t("重新读取")}
           </button>
         ) : (
-          <p>正在读取日志…</p>
+          <p>{t("正在读取日志…")}</p>
         )
       ) : (
         <form className="editor" onSubmit={save}>
           <label>
-            日志标题
+            {t("日志标题")}
             <input
               autoFocus
               value={title}
@@ -92,7 +95,7 @@ export function JournalEditor({
             />
           </label>
           <label>
-            正文（可选）
+            {t("正文（可选）")}
             <textarea
               rows={8}
               value={body}
@@ -101,7 +104,9 @@ export function JournalEditor({
             />
           </label>
           <button className="action primary" disabled={saving}>
-            {saving ? "正在保存…" : id === undefined ? "提交日志" : "提交更改"}
+            {t(
+              saving ? "正在保存…" : id === undefined ? "提交日志" : "提交更改",
+            )}
           </button>
         </form>
       )}

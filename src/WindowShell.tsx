@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -58,7 +59,7 @@ export function MainSidebar({
   ] as const;
   return (
     <Sidebar
-      label="主导航"
+      label={t("主导航")}
       groups={[
         {
           id: "navigation",
@@ -75,7 +76,7 @@ export function MainSidebar({
                   <span className="sidebar-symbol" aria-hidden="true">
                     {icon}
                   </span>
-                  {title}
+                  {t(title)}
                 </DewButton>
               ))}
             </DewContainer>
@@ -88,7 +89,7 @@ export function MainSidebar({
             <span className="sidebar-symbol" aria-hidden="true">
               ⚙
             </span>
-            设置
+            {t("设置")}
           </DewButton>
         </DewContainer>
       }
@@ -144,13 +145,13 @@ function WindowActions({
     ["close", "关闭", () => win.close()],
   ] as const;
   return (
-    <div className="window-actions" role="group" aria-label="窗口控制">
+    <div className="window-actions" role="group" aria-label={t("窗口控制")}>
       {actions.map(([icon, label, action]) => (
         <button
           key={icon}
           type="button"
-          title={label}
-          aria-label={label}
+          title={t(label)}
+          aria-label={t(label)}
           className={`window-action window-action-${icon}`}
           onClick={() => action().catch((cause) => onError(String(cause)))}
         >
@@ -209,7 +210,7 @@ function dragBackground(event: MouseEvent, onError: (message: string) => void) {
 }
 
 export function WindowShell({
-  title = "智记",
+  title = t("智记"),
   leftSidebar,
   rightSidebar,
   controlBar,
@@ -259,7 +260,7 @@ export function WindowShell({
       {footer}
       {error && (
         <p className="feedback error" role="alert">
-          窗口操作失败 · {error}
+          {t("窗口操作失败 · {error}", { error })}
         </p>
       )}
       {maximized === false && <ResizeEdges onError={setError} />}

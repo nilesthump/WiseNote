@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DewButton } from "./DewButton";
 import { errorMessage } from "./journal";
@@ -85,27 +86,27 @@ function Results({
               <span>
                 {localMinute(entry.startsAt, zone).slice(0, 10)} -{" "}
                 {localMinute(entry.endsAt, zone).slice(0, 10)}　
-                {scheduleStatus(entry, now)}
+                {t(scheduleStatus(entry, now))}
               </span>
             </DewButton>
           </li>
         ))}
       </ul>
       {loading ? (
-        <p role="status">正在读取日程…</p>
+        <p role="status">{t("正在读取日程…")}</p>
       ) : error ? (
         <div className="feedback error">
           <p role="alert">{error}</p>
           <button className="action" onClick={() => setAttempt((a) => a + 1)}>
-            重新读取
+            {t("重新读取")}
           </button>
         </div>
       ) : page.entries.length === 0 ? (
-        <p className="empty">没有匹配的日程</p>
+        <p className="empty">{t("没有匹配的日程")}</p>
       ) : (
         page.hasMore && (
           <DewButton onClick={() => setOffset(page.entries.length)}>
-            显示更多
+            {t("显示更多")}
           </DewButton>
         )
       )}
@@ -136,21 +137,21 @@ export function ScheduleList({ zone }: { zone: string }) {
   return (
     <main className="journal-page schedule-list">
       <header className="page-heading">
-        <h1>查看日程</h1>
+        <h1>{t("查看日程")}</h1>
         <p>{zone}</p>
       </header>
       <div className="schedule-filters">
         <label>
-          搜索日程
+          {t("搜索日程")}
           <input
             type="search"
-            placeholder="名称或概述"
+            placeholder={t("名称或概述")}
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
         </label>
         <label>
-          起始日期
+          {t("起始日期")}
           <input
             type="date"
             max={last || "9999-12-31"}
@@ -159,7 +160,7 @@ export function ScheduleList({ zone }: { zone: string }) {
           />
         </label>
         <label>
-          结束日期
+          {t("结束日期")}
           <input
             type="date"
             min={first || "0001-01-01"}
@@ -171,7 +172,7 @@ export function ScheduleList({ zone }: { zone: string }) {
       </div>
       {first && last && first > last ? (
         <p className="feedback error" role="alert">
-          结束日期须在起始日期当天或之后
+          {t("结束日期须在起始日期当天或之后")}
         </p>
       ) : (
         <Results
