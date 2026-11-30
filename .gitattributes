@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.sh text eol=lf
+.githooks/* text eol=lf
+*.png binary
+*.ico binary
+*.pdf binary
+# Frozen manifests and their evidence use hashes of the exact bytes on disk.
+spec/** -text whitespace=trailing-space,cr-at-eol
+Requirement&Design.md -text whitespace=trailing-space,cr-at-eol

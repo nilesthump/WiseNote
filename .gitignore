@@ -1,0 +1,16 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+.agents/
+.codex/
+.aws/
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite*
+config.toml
+*.log
+spec/architecture/WORKING.json
+spec/architecture/*.lock
