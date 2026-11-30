@@ -1,19 +1,12 @@
 use super::*;
+use crate::test_endpoint::TestEndpoint;
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 struct Fixture {
-    listener: TcpListener,
+    endpoint: TestEndpoint,
     transport: Arc<LlmTransport>,
-}
-
-struct Call {
-    socket: TcpStream,
-    headers: String,
-    body: Value,
 }
 
 impl Fixture {
@@ -22,14 +15,14 @@ impl Fixture {
         let client = Client::builder().no_proxy().build().unwrap();
         transport.client.set(client).unwrap();
         Self {
-            listener: TcpListener::bind("127.0.0.1:0").await.unwrap(),
+            endpoint: TestEndpoint::new().await,
             transport: Arc::new(transport),
         }
     }
 
     fn generate(&self, day: u8, model: &str) -> JoinHandle<Completion> {
         let endpoint = ModelConfig {
-            base_url: format!("http://{}/custom/v1", self.listener.local_addr().unwrap()),
+            base_url: self.endpoint.url(),
             model: model.into(),
             api_key: "fixture-key".into(),
         };
@@ -44,46 +37,6 @@ impl Fixture {
                 )
                 .await
         })
-    }
-
-    async fn receive(&self) -> Call {
-        let (stream, _) = self.listener.accept().await.unwrap();
-        let mut socket = BufReader::new(stream);
-        let mut headers = String::new();
-        let mut size = 0;
-        loop {
-            let mut line = String::new();
-            assert_ne!(socket.read_line(&mut line).await.unwrap(), 0);
-            if line == "\r\n" {
-                break;
-            }
-            if let Some(len) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                size = len.trim().parse().unwrap();
-            }
-            headers.push_str(&line);
-        }
-        let mut bytes = vec![0; size];
-        socket.read_exact(&mut bytes).await.unwrap();
-        Call {
-            socket: socket.into_inner(),
-            headers,
-            body: if size == 0 {
-                Value::Null
-            } else {
-                serde_json::from_slice(&bytes).unwrap()
-            },
-        }
-    }
-}
-
-impl Call {
-    async fn respond(mut self, status: u16, body: &Value) {
-        let body = body.to_string();
-        let reply = format!(
-            "HTTP/1.1 {status} Fixture\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        );
-        self.socket.write_all(reply.as_bytes()).await.unwrap();
     }
 }
 
@@ -102,12 +55,12 @@ fn discovers_single_model_and_posts_only_the_selected_material() {
     run(async {
         let fixture = Fixture::new().await;
         let task = fixture.generate(1, "");
-        let models = fixture.receive().await;
+        let models = fixture.endpoint.receive().await;
         assert!(models.headers.starts_with("GET /custom/v1/models "));
         models
             .respond(200, &json!({"data":[{"id":"only-model"}]}))
             .await;
-        let completion = fixture.receive().await;
+        let completion = fixture.endpoint.receive().await;
         assert!(
             completion
                 .headers
@@ -133,6 +86,7 @@ fn discovers_single_model_and_posts_only_the_selected_material() {
         for data in [json!([]), json!([{"id":"one"},{"id":"two"}])] {
             let task = fixture.generate(1, "");
             fixture
+                .endpoint
                 .receive()
                 .await
                 .respond(200, &json!({"data":data}))
@@ -156,7 +110,7 @@ fn seven_active_jobs_share_duplicate_failures_survive_departure_and_allow_retry(
         let mut held = vec![];
         for day in 1..=7 {
             tasks.push(fixture.generate(day, "configured"));
-            let call = fixture.receive().await;
+            let call = fixture.endpoint.receive().await;
             assert!(call.headers.starts_with("POST "));
             held.push(call);
         }
@@ -168,7 +122,7 @@ fn seven_active_jobs_share_duplicate_failures_survive_departure_and_allow_retry(
                 .is_err()
         );
         assert!(
-            timeout(Duration::from_millis(100), fixture.listener.accept())
+            timeout(Duration::from_millis(100), fixture.endpoint.receive())
                 .await
                 .is_err()
         );
@@ -184,7 +138,12 @@ fn seven_active_jobs_share_duplicate_failures_survive_departure_and_allow_retry(
         let failure = duplicate.await.unwrap().unwrap_err().message;
         assert!(failure.contains("429"));
         assert!(!failure.contains("fixture"));
-        fixture.receive().await.respond(200, &success()).await;
+        fixture
+            .endpoint
+            .receive()
+            .await
+            .respond(200, &success())
+            .await;
         eighth.await.unwrap().unwrap();
         for call in held {
             call.respond(200, &success()).await;
@@ -193,9 +152,19 @@ fn seven_active_jobs_share_duplicate_failures_survive_departure_and_allow_retry(
             task.await.unwrap().unwrap();
         }
         let retry = fixture.generate(1, "configured");
-        fixture.receive().await.respond(200, &success()).await;
+        fixture
+            .endpoint
+            .receive()
+            .await
+            .respond(200, &success())
+            .await;
         retry.await.unwrap().unwrap();
-        assert!(fixture.transport.jobs.lock().unwrap().is_empty());
+        assert!(
+            !fixture
+                .transport
+                .jobs
+                .running(&("day".into(), "2026-12-01".into()))
+        );
     });
 }
 
@@ -222,7 +191,12 @@ fn endpoint_context_rejection_truncation_and_unusable_html_are_recoverable() {
             ),
         ] {
             let task = fixture.generate(2, "configured");
-            fixture.receive().await.respond(status, &reply).await;
+            fixture
+                .endpoint
+                .receive()
+                .await
+                .respond(status, &reply)
+                .await;
             assert!(task.await.unwrap().unwrap_err().message.contains(reason));
         }
     });

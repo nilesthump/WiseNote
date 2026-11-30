@@ -30,7 +30,30 @@ export interface ModelRequest {
    * 已按本次报告周期选取的素材
    */
   material: string;
-  periodStart: Date;
+  periodStart: string;
+}
+
+export interface ReportKey {
+  /**
+   * day、week 或 month
+   */
+  kind: string;
+  periodStart: string;
+}
+
+export interface ReportStatus {
+  /**
+   * 0 表示尚无版本
+   */
+  revision: number;
+  running: boolean;
+}
+
+export interface ReportSnapshot {
+  cutoff: string;
+  generatedAt: string;
+  html: string;
+  revision: number;
 }
 
 export interface Preferences {
@@ -178,6 +201,7 @@ export interface JournalSummary {
 }
 
 export interface StorageError {
+  affectedDates?: string[];
   message: string;
   source: string;
 }

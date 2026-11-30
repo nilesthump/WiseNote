@@ -306,6 +306,53 @@ paths:
               schema: { type: string }
         default:
           $ref: "#/components/responses/Error"
+  /generate_report:
+    post:
+      operationId: generate_report
+      description: 合并同周期的生成任务，成功提交后返回新修订号
+      requestBody: &reportKeyBody
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { $ref: "#/components/schemas/ReportKey" }
+      responses:
+        "200":
+          description: 已提交的报告修订号
+          content:
+            application/json:
+              schema: { type: integer, format: int64 }
+        default:
+          $ref: "#/components/responses/Error"
+  /get_report_status:
+    post:
+      operationId: get_report_status
+      description: 读取当前任务状态及最近一次成功生成的修订号
+      requestBody: *reportKeyBody
+      responses:
+        "200":
+          description: 报告状态
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportStatus" }
+        default:
+          $ref: "#/components/responses/Error"
+  /get_report:
+    post:
+      operationId: get_report
+      description: 从本地库读取最近一次生成的完整报告
+      requestBody: *reportKeyBody
+      responses:
+        "200":
+          description: 报告快照
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportSnapshot" }
+        default:
+          $ref: "#/components/responses/Error"
   /get_preferences:
     get:
       operationId: get_preferences
@@ -468,9 +515,36 @@ components:
       required: [kind, periodStart, language, material]
       properties:
         kind: { type: string, description: "day、week 或 month" }
-        periodStart: { type: string, format: date }
+        periodStart:
+          &businessDate {
+            type: string,
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          }
         language: { type: string, description: 生成时的界面语言 }
         material: { type: string, description: 已按本次报告周期选取的素材 }
+    ReportKey:
+      type: object
+      additionalProperties: false
+      required: [kind, periodStart]
+      properties:
+        kind: { type: string, description: "day、week 或 month" }
+        periodStart: *businessDate
+    ReportStatus:
+      type: object
+      additionalProperties: false
+      required: [running, revision]
+      properties:
+        running: { type: boolean }
+        revision: { type: integer, format: int64, description: 0 表示尚无版本 }
+    ReportSnapshot:
+      type: object
+      additionalProperties: false
+      required: [html, generatedAt, revision, cutoff]
+      properties:
+        html: { type: string }
+        generatedAt: { type: string }
+        revision: { type: integer, format: int64 }
+        cutoff: *businessDate
     Preferences:
       type: object
       additionalProperties: false
@@ -625,6 +699,9 @@ components:
       additionalProperties: false
       required: [source, message]
       properties:
+        affectedDates:
+          type: array
+          items: *businessDate
         source:
           type: string
         message:

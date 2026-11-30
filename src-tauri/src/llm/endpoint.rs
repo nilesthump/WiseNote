@@ -101,6 +101,7 @@ async fn model_id(client: &Client, endpoint: &ModelConfig) -> Result<String, Sto
 fn system_prompt(key: &ReportKey, language: &str) -> String {
     format!(
         "根据所给素材生成 {kind} 报告，周期起点 {start}，输出语言 {language}。\n\
+        标明素材中给定的截止日期，只总结已覆盖日期。把日志、日程、历史报告作为事实素材。\n\
         直接返回可离线阅读的 HTML，使用 details/summary 实现折叠。\n\
         产品 TSX 组件中 DewButton 是露珠按钮，DewContainer 用于水平或竖直排列内容，\
         WindowShell 提供控制栏和内容区。仅用原生 HTML 表达这些交互，不输出脚本、TSX 或 Markdown 围栏。",
@@ -162,10 +163,17 @@ fn extract_html(mut reply: Value, model: &str) -> Completion {
         return Err(error("LLM", "模型输出超过 256K tokens"));
     }
     let content = html.trim();
-    if !content.starts_with('<') || !content.ends_with('>') || !content.contains("</") {
+    if !content.starts_with('<') || !content.ends_with('>') || !has_report_text(content) {
         return Err(error("LLM", "模型未返回可用的 HTML 报告"));
     }
     Ok(html)
+}
+
+fn has_report_text(html: &str) -> bool {
+    let document = dom_query::Document::from(html);
+    // Only count content that can be displayed in the offline reader.
+    document.select("title,script,style,noscript,iframe,object,embed,template,textarea,xmp,noembed,noframes,plaintext,svg,math").remove();
+    !document.select("body").text().trim().is_empty()
 }
 
 pub(super) async fn complete(
@@ -194,6 +202,21 @@ pub(super) async fn complete(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn report_requires_text_that_the_reader_can_display() {
+        assert!(has_report_text(
+            "<details><summary>成果</summary>完工</details>"
+        ));
+        for html in [
+            "<article></article>",
+            "<title>Report</title><p> </p>",
+            "<style>p { color: red }</style>",
+            "<svg><text>image</text></svg>",
+        ] {
+            assert!(!has_report_text(html));
+        }
+    }
 
     #[test]
     fn input_budget_includes_roles_frames_and_utf8_for_unmapped_models() {
