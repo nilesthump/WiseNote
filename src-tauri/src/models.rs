@@ -1,5 +1,62 @@
 // Generated from openapi.yaml. Run pnpm models after editing the contract.
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Preferences {
+    pub country: String,
+
+    pub language: String,
+
+    pub packs: Vec<LanguagePack>,
+
+    pub zone: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LanguagePack {
+    pub locale: String,
+
+    pub messages: HashMap<String, String>,
+
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalendarQuery {
+    pub country: String,
+
+    pub end: String,
+
+    pub start: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalendarOverride {
+    pub country: String,
+
+    pub day: String,
+
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarDay {
+    pub country: String,
+
+    pub day: String,
+
+    pub day_kind: String,
+
+    pub effective_kind: String,
+
+    pub label: String,
+
+    pub override_status: String,
+
+    pub source_version: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppInfo {

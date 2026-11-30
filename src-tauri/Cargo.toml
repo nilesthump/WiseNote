@@ -9,10 +9,12 @@ publish = false
 tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
+icu_locale_core = { version = "=2.4.0", features = ["alloc"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 rusqlite = { version = "=0.43.0", features = ["bundled"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 tauri = { version = "=2.13.0", features = [] }
+toml = "=1.2.3"
 
 tempfile = "=3.27.0"
 
