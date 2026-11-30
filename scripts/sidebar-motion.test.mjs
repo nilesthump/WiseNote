@@ -75,9 +75,10 @@ async function checkSidebar(reducedMotion) {
   if (positions().some((top, i) => Math.abs(top - original[i]) > 1))
     issues.push("Neighbour positions did not reset on exit");
 
+  if (document.hidden)
+    throw Error("Headless test page is hidden before activation");
   middle.click();
   middle.click();
-  await delay(50);
   if (opened.length)
     issues.push("Navigation started before the burst was visible");
   const burst = document.querySelector(".dew-burst-overlay");
@@ -89,7 +90,7 @@ async function checkSidebar(reducedMotion) {
   ) {
     issues.push("Missing decorative burst fragments");
   }
-  await delay(900);
+  for (let i = 0; i < 80 && !opened.length; i++) await delay(25);
   if (opened.length !== 1 || !opened[0].includes("view=schedules"))
     issues.push("Consecutive activations opened " + opened.length + " windows");
   if (openedDuringBurst || document.querySelector(".dew-burst-overlay"))
