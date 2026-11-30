@@ -1,18 +1,4 @@
-import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { test } from "node:test";
-import { promisify } from "node:util";
-import { createServer } from "vite";
-
-const edge = ["ProgramFiles(x86)", "ProgramFiles"]
-  .filter((key) => process.env[key])
-  .map((key) => join(process.env[key], "Microsoft/Edge/Application/msedge.exe"))
-  .find(existsSync);
-
+import { testInEdge } from "./edge-fixture.mjs";
 // This function runs inside Edge with only Tauri's desktop commands mocked.
 async function checkHitTargets() {
   const { mockIPC, mockWindows } =
@@ -45,6 +31,16 @@ async function checkHitTargets() {
   const bar = document.querySelector(".schedule-bar");
   const d = day.getBoundingClientRect();
   const b = bar.getBoundingClientRect();
+  for (const row of document.querySelectorAll(".calendar-table tbody tr")) {
+    const report = row.querySelector(".period-dew").getBoundingClientRect();
+    const date = row.querySelector(".calendar-date").getBoundingClientRect();
+    if (
+      Math.abs(report.top - date.top) > 1 ||
+      Math.abs(report.bottom - date.bottom) > 1
+    ) {
+      throw Error("The weekly report and date buttons are not aligned");
+    }
+  }
   const x = (b.left + b.right) / 2;
   const target = (y) => document.elementFromPoint(x, y)?.closest("button");
   if (
@@ -63,59 +59,9 @@ async function checkHitTargets() {
       "The schedule or the exposed date area cannot receive pointer input",
     );
   }
-  document.body.dataset.result = "passed";
 }
 
-test(
+testInEdge(
   "schedule and exposed date button both receive pointer hits in Edge",
-  {
-    skip: !edge && "Microsoft Edge is unavailable",
-  },
-  async (t) => {
-    const profile = await mkdtemp(join(tmpdir(), "wisenote-calendar-hit-"));
-    t.after(() =>
-      rm(profile, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 200,
-      }),
-    );
-    const server = await createServer({
-      logLevel: "error",
-      server: { host: "127.0.0.1", port: 0, hmr: false },
-      plugins: [
-        {
-          name: "calendar-hit-fixture",
-          transformIndexHtml(html) {
-            return html.replace(
-              'src="/src/main.tsx"></script>',
-              `> (${checkHitTargets.toString()})().catch(error => { document.body.dataset.result = error.message; });</script>`,
-            );
-          },
-        },
-      ],
-    });
-    t.after(() => server.close());
-    await server.listen();
-    const url = server.resolvedUrls.local[0] + "?zone=UTC";
-    const { stdout } = await promisify(execFile)(
-      edge,
-      [
-        "--headless",
-        "--disable-gpu",
-        "--no-first-run",
-        "--window-size=1000,800",
-        "--virtual-time-budget=6000",
-        "--dump-dom",
-        "--user-data-dir=" + profile,
-        url,
-      ],
-      { timeout: 45_000, windowsHide: true },
-    );
-    assert.equal(
-      stdout.match(/<body[^>]*data-result="([^"]*)"/)?.[1],
-      "passed",
-    );
-  },
+  checkHitTargets,
 );

@@ -62,7 +62,8 @@
 .report-column {
   width: clamp(2rem, 6cqw, 3.8rem);
 }
-.date-cell {
+.date-cell,
+.calendar-table th[scope="row"] {
   position: relative;
 }
 .date-cell::before {
@@ -144,8 +145,14 @@
   display: grid;
   justify-items: center;
 }
+.calendar-table .report-action {
+  position: absolute;
+  inset: 0;
+}
 .calendar-table .period-dew {
-  width: min(100%, 3.8rem);
+  --dew-scale: 1.015;
+  width: 100%;
+  height: 100%;
   padding: 0.4em 0;
   font-size: inherit;
 }
