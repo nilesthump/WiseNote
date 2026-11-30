@@ -1,0 +1,88 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: #153a36;
+  background: #fcfdfb;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#root {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 16px;
+  height: 36px;
+  border-bottom: 1px solid #dde6e2;
+  font-size: 13px;
+  user-select: none;
+}
+nav {
+  display: flex;
+  align-self: stretch;
+}
+button {
+  width: 45px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 18px;
+}
+button:hover {
+  color: white;
+  background: #6b7b76;
+}
+.close:hover {
+  background: #bd3035;
+}
+main {
+  place-self: center;
+  text-align: center;
+  padding: 2rem;
+}
+.drop {
+  width: 54px;
+  height: 54px;
+  margin: auto;
+  border-radius: 66% 34% 53% 47% / 65% 43% 57% 35%;
+  background: radial-gradient(
+    ellipse at 33% 23%,
+    #fff 2%,
+    #c9e2d6 21%,
+    #64a899 71%,
+    #477d71 94%
+  );
+  box-shadow:
+    inset 2px 3px 6px #ffffffcb,
+    0 7px 12px #376a591c;
+}
+h1 {
+  font-family: "Songti SC", "SimSun", serif;
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  margin: 18px 0 10px;
+}
+p,
+footer {
+  color: #516a63;
+}
+p {
+  font-size: 15px;
+  margin: 0;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 22px;
+  font-size: 12px;
+}

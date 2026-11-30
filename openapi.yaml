@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: WiseNote IPC
+  version: 26.12.0
+paths:
+  /get_app_info:
+    get:
+      operationId: get_app_info
+      description: 读取当前桌面应用名称和版本，由 Tauri IPC 调用。
+      responses:
+        "200":
+          description: 应用信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppInfo"
+components:
+  schemas:
+    AppInfo:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
