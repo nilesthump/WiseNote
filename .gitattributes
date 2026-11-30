@@ -8,4 +8,3 @@
 spec/** -text whitespace=trailing-space,cr-at-eol
 # The architecture renderer terminates Markdown with a paragraph break.
 spec/architecture/**/ARCHITECTURE.md whitespace=-blank-at-eof,blank-at-eol,space-before-tab,cr-at-eol
-Requirement&Design.md -text whitespace=trailing-space,cr-at-eol
