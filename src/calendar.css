@@ -37,7 +37,8 @@
 .calendar-table {
   --day-gap: 3px;
   --bar-inset: 3px;
-  --date-heading-height: 1.6rem;
+  --date-number-size: clamp(1.23rem, 2.7cqw, 1.5rem);
+  --date-heading-height: calc(var(--date-number-size) * 1.15 + 0.45rem);
   --schedule-row-height: 22px;
   width: 100%;
   table-layout: fixed;
@@ -126,7 +127,7 @@
   justify-content: flex-start;
   padding: 0.2rem clamp(0.25rem, 0.8cqw, 0.7rem);
   border-radius: clamp(0.55rem, 1.2cqw, 0.9rem);
-  font-size: clamp(0.82rem, 1.8cqw, 1rem);
+  font-size: var(--date-number-size);
   line-height: 1.15;
 }
 .calendar-table .outside-month {

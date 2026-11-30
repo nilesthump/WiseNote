@@ -31,6 +31,11 @@ async function checkHitTargets() {
   const bar = document.querySelector(".schedule-bar");
   const d = day.getBoundingClientRect();
   const b = bar.getBoundingClientRect();
+  const number = document.createRange();
+  number.selectNodeContents(day);
+  if (number.getBoundingClientRect().bottom >= b.top) {
+    throw Error("The schedule overlaps the date number");
+  }
   for (const row of document.querySelectorAll(".calendar-table tbody tr")) {
     const report = row.querySelector(".period-dew").getBoundingClientRect();
     const date = row.querySelector(".calendar-date").getBoundingClientRect();
