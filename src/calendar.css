@@ -35,11 +35,65 @@
   background: #edf4f1;
 }
 .calendar-table {
+  --day-gap: clamp(2px, 0.8cqw, 10px);
   width: 100%;
   table-layout: fixed;
-  border-spacing: clamp(2px, 0.8cqw, 10px) clamp(4px, 1.3vh, 14px);
+  border-spacing: var(--day-gap) 3px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.main-calendar {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.main-calendar .calendar-table {
+  flex: 1 0 auto;
+  height: 1px;
+}
+.calendar-table thead,
+.calendar-table .date-row {
+  height: 1px;
+}
+.calendar-table .schedule-tracks-cell {
+  position: relative;
+  --schedule-row-height: 22px;
+}
+.schedule-tracks-cell::before {
+  content: "";
+  display: block;
+  min-height: var(--schedule-row-height);
+}
+.schedule-tracks {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: var(--schedule-row-height);
+  column-gap: var(--day-gap);
+  align-content: start;
+}
+.schedule-tracks .schedule-bar {
+  --dew-scale: 1.015;
+  min-width: 0;
+  margin-block: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25em;
+  padding: 0 0.35em;
+  border-color: #647a6752;
+  border-radius: 0.65rem;
+  font-size: clamp(10px, 1.5cqw, 13px);
+  color: #223b37;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.schedule-bar .bar-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .calendar-table th {
   font-size: clamp(0.72rem, 2cqw, 0.9rem);
@@ -51,7 +105,7 @@
 }
 .calendar-table .calendar-date {
   width: min(100%, 6rem);
-  height: clamp(2rem, 8vh, 5.5rem);
+  height: clamp(1.8rem, 4vh, 3.2rem);
   padding: 0;
 }
 .calendar-table .outside-month {

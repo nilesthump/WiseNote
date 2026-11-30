@@ -1,0 +1,92 @@
+.schedule-editor fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.schedule-time-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-size: 14px;
+  color: #3e5e54;
+  margin-bottom: 0.45rem;
+}
+.schedule-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2em;
+  padding: 0.55rem clamp(0.2rem, 1vw, 0.85rem);
+  border: 1px solid #abc0b6;
+  border-radius: 0.7rem;
+  font:
+    clamp(12px, 2.4vw, 16px) Consolas,
+    monospace;
+}
+.schedule-minute {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+}
+.schedule-minute > input {
+  width: 2.15ch;
+  font: inherit;
+  text-align: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+}
+.schedule-minute > input.year {
+  width: 4.15ch;
+}
+.schedule-picker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.65em;
+  height: 1.65em;
+  color: #346959;
+  border-radius: 4px;
+}
+.schedule-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.schedule-picker:focus-within {
+  outline: 2px solid #156c5b;
+}
+.schedule-range-help {
+  font-size: 13px;
+  color: #873a2a;
+  margin-top: 0.3rem;
+}
+.schedule-range-help:empty {
+  display: none;
+}
+.schedule-output {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+}
+.schedule-output input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #326c5d;
+}
+.schedule-saved-status {
+  align-self: center;
+  margin-left: auto;
+  font-size: 14px;
+  color: #3e5e54;
+}

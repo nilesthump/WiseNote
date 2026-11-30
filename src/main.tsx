@@ -7,6 +7,8 @@ import { BubbleWindow } from "./BubbleWindow";
 import { showBubble } from "./bubbles";
 import { JournalDay } from "./JournalDay";
 import { JournalEditor } from "./JournalEditor";
+import { ScheduleEditor } from "./ScheduleEditor";
+import { ScheduleList } from "./ScheduleList";
 import { errorMessage, onJournalChange } from "./journal";
 import { openPageWindow } from "./pageWindow";
 import { MainSidebar, WindowShell } from "./WindowShell";
@@ -21,7 +23,13 @@ const pageTitles = {
   settings: "设置",
 } as const;
 
-function Page() {
+function Page({
+  zone,
+  onZoneChange,
+}: {
+  zone: string;
+  onZoneChange: (zone: string) => void;
+}) {
   switch (view) {
     case "months":
       return <MonthPicker />;
@@ -36,24 +44,40 @@ function Page() {
         />
       );
     case "new-schedule":
+      return <ScheduleEditor zone={zone} />;
+    case "schedule":
+      return <ScheduleEditor zone={zone} id={Number(params.get("id"))} />;
     case "schedules":
+      return <ScheduleList zone={zone} />;
     case "settings":
       return (
         <main className="journal-page page-heading">
           <h1>{pageTitles[view]}</h1>
-          <p>
-            {view === "settings"
-              ? "此开发版本尚未开放偏好设置。"
-              : "此开发版本尚未开放日程管理。"}
-          </p>
+          <p>此开发版本尚未开放偏好设置。</p>
         </main>
       );
     default:
-      return <Calendar />;
+      return <Calendar zone={zone} onZoneChange={onZoneChange} />;
   }
 }
 
 function App() {
+  const [zone, setZone] = useState(
+    () =>
+      params.get("zone") ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  useEffect(() => {
+    if (view !== "schedules") return;
+    const channel = new BroadcastChannel("wisenote-schedule-zone");
+    channel.onmessage = (event) => setZone(event.data);
+    return () => channel.close();
+  }, []);
+  function changeZone(selected: string) {
+    setZone(selected);
+    const channel = new BroadcastChannel("wisenote-schedule-zone");
+    channel.postMessage(selected);
+    channel.close();
+  }
   const [info, setInfo] = useState<AppInfo>();
   const [feedback, setFeedback] = useState("");
   const desktop = isTauri();
@@ -77,7 +101,7 @@ function App() {
         await openPageWindow(
           "page",
           pageTitles[page],
-          new URLSearchParams({ view: page }),
+          new URLSearchParams({ view: page, zone }),
         );
     } catch (cause) {
       setFeedback(errorMessage(cause));
@@ -95,7 +119,7 @@ function App() {
         </footer>
       }
     >
-      <Page />
+      <Page zone={zone} onZoneChange={changeZone} />
     </WindowShell>
   );
 }

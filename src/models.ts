@@ -109,7 +109,99 @@ export interface JournalSummary {
   title: string;
 }
 
-export interface JournalError {
+export interface StorageError {
   message: string;
   source: string;
+}
+
+export interface ScheduleDraft {
+  countsAsOutput: boolean;
+  description: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  endsAt: number;
+  /**
+   * 去除首尾空白后必填。
+   */
+  name: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  startsAt: number;
+}
+
+export interface ScheduleEdit {
+  countsAsOutput: boolean;
+  description: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  endsAt: number;
+  id: number;
+  /**
+   * 去除首尾空白后必填。
+   */
+  name: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  startsAt: number;
+}
+
+export interface ScheduleCancellation {
+  id: number;
+  isCancelled: boolean;
+}
+
+export interface ScheduleQuery {
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  from?: number;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  now: number;
+  offset: number;
+  search: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  until?: number;
+}
+
+export interface ScheduleRange {
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  from: number;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  until: number;
+}
+
+export interface SchedulePage {
+  entries: ScheduleEntry[];
+  hasMore: boolean;
+}
+
+export interface ScheduleEntry {
+  countsAsOutput: boolean;
+  description: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  endsAt: number;
+  id: number;
+  isCancelled: boolean;
+  /**
+   * 去除首尾空白后必填。
+   */
+  name: string;
+  /**
+   * UTC Unix 毫秒时间戳。
+   */
+  startsAt: number;
 }

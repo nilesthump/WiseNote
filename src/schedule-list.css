@@ -1,0 +1,57 @@
+.schedule-filters {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.3fr) repeat(2, minmax(8.25rem, 1fr));
+  gap: 0.6rem;
+}
+.schedule-filters input {
+  min-width: 0;
+}
+.schedule-zone {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.schedule-zone select {
+  color: inherit;
+  border: 1px solid #abc0b6;
+  border-radius: 0.6rem;
+  padding: 0.35rem;
+  background: white;
+}
+.schedule-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.schedule-results .dew-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 0.6rem;
+  text-align: left;
+}
+.schedule-result-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.schedule-result-name + span {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  .schedule-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .schedule-filters label:first-child {
+    grid-column: span 2;
+  }
+}

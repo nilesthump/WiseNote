@@ -1,10 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod database;
 mod journal;
 mod journal_commands;
 mod models;
+mod schedule;
+mod schedule_commands;
 
-use journal_commands::JournalDatabase;
+use database::Database;
 use models::AppInfo;
 use tauri::Manager;
 
@@ -24,16 +27,22 @@ fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
         journal_commands::get_journal_entry,
         journal_commands::create_journal_entry,
         journal_commands::update_journal_entry,
-        journal_commands::delete_journal_entry
+        journal_commands::delete_journal_entry,
+        schedule_commands::get_schedule,
+        schedule_commands::create_schedule,
+        schedule_commands::update_schedule,
+        schedule_commands::set_schedule_cancelled,
+        schedule_commands::list_schedules,
+        schedule_commands::calendar_schedules
     ])
 }
 
 fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
-            let database = JournalDatabase::new(app.path().app_local_data_dir()?);
+            let database = Database::new(app.path().app_local_data_dir()?);
             if let Err(error) = database.initialize() {
-                // Keep the application available. The next journal operation retries opening the store.
+                // Keep the application available. The next database operation retries opening the store.
                 eprintln!("{}: {}", error.source, error.message);
             }
             app.manage(database);
@@ -52,6 +61,7 @@ fn main() {
 mod tests {
     use super::*;
     use models::{JournalEntry, JournalPage};
+    use models::{ScheduleEntry, SchedulePage};
     use tauri::ipc::{CallbackFn, InvokeBody};
     use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder, mock_context, noop_assets};
 
@@ -87,7 +97,7 @@ mod tests {
     fn journal_commands_round_trip_through_tauri() {
         let temp = tempfile::tempdir().unwrap();
         let app = commands(mock_builder())
-            .manage(JournalDatabase::new(temp.path().join("user-data")))
+            .manage(Database::new(temp.path().join("user-data")))
             .build(mock_context(noop_assets()))
             .unwrap();
         let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -130,5 +140,53 @@ mod tests {
         let error = invoke("get_journal_entry", key).err().unwrap();
         assert!(error["source"].is_string());
         assert!(error["message"].is_string());
+    }
+
+    #[test]
+    fn schedule_ipc_persists_draft_and_cancellation_independently() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = commands(mock_builder())
+            .manage(Database::new(dir.path().to_owned()))
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let invoke = |cmd, args| get_ipc_response(&window, request(cmd, args)).unwrap();
+        let created: ScheduleEntry = invoke("create_schedule", r#"{"request":{"name":"　复盘 ","description":"","startsAt":10,"endsAt":20,"countsAsOutput":false}}"#).deserialize().unwrap();
+        assert_eq!(created.name, "复盘");
+        assert!(!created.is_cancelled);
+        invoke(
+            "set_schedule_cancelled",
+            r#"{"request":{"id":1,"isCancelled":true}}"#,
+        );
+        let updated: ScheduleEntry = invoke("update_schedule",r#"{"request":{"id":1,"name":"跟进","description":"进度","startsAt":15,"endsAt":25,"countsAsOutput":true}}"#).deserialize().unwrap();
+        assert!(updated.is_cancelled && updated.counts_as_output);
+        let range = r#"{"range":{"from":20,"until":30}}"#;
+        let hidden: Vec<ScheduleEntry> = invoke("calendar_schedules", range).deserialize().unwrap();
+        assert!(hidden.is_empty());
+        let page: SchedulePage = invoke(
+            "list_schedules",
+            r#"{"query":{"now":25,"search":"进度","offset":0}}"#,
+        )
+        .deserialize()
+        .unwrap();
+        assert_eq!(page.entries.len(), 1);
+        invoke(
+            "set_schedule_cancelled",
+            r#"{"request":{"id":1,"isCancelled":false}}"#,
+        );
+        let visible: Vec<ScheduleEntry> =
+            invoke("calendar_schedules", range).deserialize().unwrap();
+        assert_eq!(visible[0].name, "跟进");
+        let read: ScheduleEntry = invoke("get_schedule", r#"{"id":1}"#).deserialize().unwrap();
+        assert!(!read.is_cancelled);
+        assert!(read.counts_as_output);
+        assert_eq!((read.starts_at, read.ends_at), (15, 25));
+        let reopened = database::Store::open(&dir.path().join("wisenote.sqlite3"))
+            .unwrap()
+            .get_schedule(read.id)
+            .unwrap();
+        assert_eq!(reopened.description, "进度");
     }
 }
