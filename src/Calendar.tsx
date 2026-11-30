@@ -1,10 +1,29 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { businessDate } from "./businessDate";
 import { adjacentMonth, calendarWeeks, isCalendarMonth } from "./calendarDates";
 import { DewButton } from "./DewButton";
 import { errorMessage, openJournalWindow } from "./journal";
 import { openPageWindow } from "./pageWindow";
+import { ScheduleZone } from "./ScheduleZone";
+import {
+  layoutSchedules,
+  scheduleCapacity,
+  type ScheduleSegment,
+} from "./scheduleLayout";
+import { dayBounds, localMinute } from "./scheduleTime";
+import { schedules, onScheduleChange, openSchedule } from "./schedules";
+import type { ScheduleEntry } from "./models";
 import "./calendar.css";
 
 type PickerMode = "calendar" | "reports";
@@ -118,10 +137,109 @@ function ReportAction({
   );
 }
 
-export function Calendar() {
-  const today = businessDate();
+function useCalendarSchedules(first: string, last: string, zone: string) {
+  const [entries, setEntries] = useState<ScheduleEntry[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!isTauri()) return;
+    let revision = 0;
+    async function load() {
+      const request = ++revision;
+      try {
+        const result = await schedules.calendar(dayBounds(first, last, zone));
+        if (revision === request) {
+          setEntries(result);
+          setError("");
+        }
+      } catch (cause) {
+        if (revision === request) setError(errorMessage(cause));
+      }
+    }
+    setEntries([]);
+    setError("");
+    const unsubscribe = onScheduleChange(load);
+    void load();
+    return () => {
+      revision++;
+      unsubscribe();
+    };
+  }, [first, last, zone]);
+  return { entries, error };
+}
+
+function ScheduleBar({
+  segment,
+  onOpen,
+}: {
+  segment: ScheduleSegment;
+  onOpen: () => void;
+}) {
+  const { column, span, lane, startTime, endTime, name, id } = segment;
+  return (
+    <DewButton
+      className="schedule-bar"
+      title={[startTime, endTime, name].filter(Boolean).join(" ")}
+      aria-label={`日程详情 · ${name}`}
+      backgroundColor={`hsl(${(id * 67) % 360} 75% 84%)`}
+      style={{ gridColumn: `${column + 1} / span ${span}`, gridRow: lane + 1 }}
+      onClick={onOpen}
+    >
+      {segment.singleDay ? (
+        <span className="bar-label">
+          {startTime}-{endTime} {name}
+        </span>
+      ) : (
+        <>
+          {startTime && <time>{startTime}</time>}
+          <span className="bar-label">{name}</span>
+          {endTime && <time>{endTime}</time>}
+        </>
+      )}
+    </DewButton>
+  );
+}
+
+export function Calendar({
+  zone,
+  onZoneChange,
+}: {
+  zone: string;
+  onZoneChange: (zone: string) => void;
+}) {
+  const today = businessDate(new Date(), zone);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [error, setError] = useState("");
+  const tracks = useRef<HTMLDivElement>(null);
+  const [capacity, setCapacity] = useState(1);
+  const weeks = useMemo(() => calendarWeeks(month), [month]);
+  const days = weeks.flat().filter((day) => day.supported);
+  const calendar = useCalendarSchedules(
+    days[0].date,
+    days[days.length - 1].date,
+    zone,
+  );
+  const segments = useMemo(
+    () =>
+      layoutSchedules(weeks, calendar.entries, capacity, (instant) =>
+        localMinute(instant, zone),
+      ),
+    [weeks, calendar.entries, capacity, zone],
+  );
+  useLayoutEffect(() => {
+    const container = tracks.current;
+    if (!container) return;
+    const measure = () =>
+      setCapacity(
+        scheduleCapacity(
+          container.clientHeight,
+          parseFloat(getComputedStyle(container).gridAutoRows),
+        ),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [month]);
   useEffect(() => {
     const channel = new BroadcastChannel(selectionChannel);
     channel.onmessage = ({ data }) => {
@@ -142,7 +260,7 @@ export function Calendar() {
   }
 
   return (
-    <section className="calendar-page" aria-label="日历">
+    <section className="calendar-page main-calendar" aria-label="日历">
       <PeriodHeading
         label={month}
         unit="月"
@@ -150,9 +268,10 @@ export function Calendar() {
         next={next ? () => setMonth(next) : undefined}
         onTitle={() => void openPage(openMonthPicker("calendar", month))}
       />
-      {error && (
+      <ScheduleZone zone={zone} onChange={onZoneChange} />
+      {(error || calendar.error) && (
         <p role="alert" className="feedback error">
-          {error}
+          {error || calendar.error}
         </p>
       )}
       <table className="calendar-table" aria-label={`${month} 日历`}>
@@ -168,31 +287,51 @@ export function Calendar() {
           </tr>
         </thead>
         <tbody>
-          {calendarWeeks(month).map((week) => (
-            <tr key={week[0].date}>
-              <th scope="row">
-                {week[0].supported && (
-                  <ReportAction kind="周报" start={week[0].date}>
-                    周报
-                  </ReportAction>
-                )}
-              </th>
-              {week.map((day) => (
-                <td key={day.date}>
-                  <DewButton
-                    className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
-                    disabled={!day.supported}
-                    aria-label={day.date}
-                    aria-current={day.date === today ? "date" : undefined}
-                    onClick={() =>
-                      void openPage(openJournalWindow("day", day.date))
-                    }
+          {weeks.map((week, weekIndex) => (
+            <Fragment key={week[0].date}>
+              <tr className="date-row">
+                <th scope="row" rowSpan={2}>
+                  {week[0].supported && (
+                    <ReportAction kind="周报" start={week[0].date}>
+                      周报
+                    </ReportAction>
+                  )}
+                </th>
+                {week.map((day) => (
+                  <td key={day.date}>
+                    <DewButton
+                      className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
+                      disabled={!day.supported}
+                      aria-label={day.date}
+                      aria-current={day.date === today ? "date" : undefined}
+                      onClick={() =>
+                        void openPage(openJournalWindow("day", day.date))
+                      }
+                    >
+                      {day.day}
+                    </DewButton>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td colSpan={7} className="schedule-tracks-cell">
+                  <div
+                    className="schedule-tracks"
+                    ref={weekIndex === 0 ? tracks : undefined}
                   >
-                    {day.day}
-                  </DewButton>
+                    {segments[weekIndex].map((segment) => (
+                      <ScheduleBar
+                        key={`${segment.id}-${segment.column}`}
+                        segment={segment}
+                        onOpen={() =>
+                          void openPage(openSchedule(segment.id, zone))
+                        }
+                      />
+                    ))}
+                  </div>
                 </td>
-              ))}
-            </tr>
+              </tr>
+            </Fragment>
           ))}
         </tbody>
       </table>
