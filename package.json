@@ -12,8 +12,8 @@
     "tauri": "tauri",
     "models": "node scripts/generate-models.mjs",
     "models:check": "node scripts/generate-models.mjs --check",
-    "format:check": "prettier --check src scripts/generate-models.mjs scripts/models.test.mjs package.json openapi.yaml tsconfig.json index.html src-tauri/tauri.conf.json src-tauri/capabilities",
-    "test": "node --test scripts/models.test.mjs"
+    "format:check": "prettier --check src \"scripts/*.mjs\" package.json openapi.yaml tsconfig.json index.html src-tauri/tauri.conf.json src-tauri/capabilities",
+    "test": "node --test \"scripts/*.test.mjs\""
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",
