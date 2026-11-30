@@ -116,6 +116,7 @@ export function DewContainer({
         items.indexOf(active),
         vertical ? container.clientHeight : container.clientWidth,
         1.46,
+        0.6,
       );
       active.style.setProperty(
         "--dew-scale",
