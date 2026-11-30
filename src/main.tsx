@@ -3,7 +3,76 @@ import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppInfo } from "./models";
+import { JournalDay } from "./JournalDay";
+import { JournalEditor } from "./JournalEditor";
+import { errorMessage, onJournalChange, openJournalWindow } from "./journal";
 import "./style.css";
+
+function localDate() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function Home({ desktop }: { desktop: boolean }) {
+  const [entryDate, setEntryDate] = useState(localDate);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(
+    () =>
+      onJournalChange((change) => {
+        setNotice(`${change.entryDate} · ${change.message}`);
+      }),
+    [],
+  );
+  return (
+    <main className="home">
+      <div className="drop" aria-hidden="true" />
+      <h1>智记</h1>
+      <form
+        className="launcher"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setError("");
+          openJournalWindow("day", entryDate).catch((cause) =>
+            setError(errorMessage(cause)),
+          );
+        }}
+      >
+        <label>
+          日志日期
+          <input
+            required
+            type="date"
+            value={entryDate}
+            onChange={(e) => setEntryDate(e.target.value)}
+          />
+        </label>
+        <button disabled={!desktop} className="action primary">
+          查看当日日志
+        </button>
+      </form>
+      {!desktop && <p className="feedback">请在桌面应用中打开日志。</p>}
+      {notice && (
+        <p className="feedback" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="feedback error" role="alert">
+          {error}
+        </p>
+      )}
+    </main>
+  );
+}
+
+const params = new URLSearchParams(window.location.search);
+const view = params.get("view");
+const entryDate = params.get("entryDate") ?? "";
 
 function App() {
   const [info, setInfo] = useState<AppInfo>();
@@ -24,13 +93,6 @@ function App() {
       subscription.then((unlisten) => unlisten()).catch(onError);
     };
   }, [desktop]);
-
-  const date = new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  }).format(new Date());
 
   return (
     <>
@@ -75,11 +137,16 @@ function App() {
           </nav>
         )}
       </header>
-      <main>
-        <div className="drop" aria-hidden="true" />
-        <h1>智记</h1>
-        <p>{date}</p>
-      </main>
+      {view === "day" ? (
+        <JournalDay entryDate={entryDate} />
+      ) : view === "edit" || view === "new" ? (
+        <JournalEditor
+          entryDate={entryDate}
+          id={view === "edit" ? Number(params.get("id")) : undefined}
+        />
+      ) : (
+        <Home desktop={desktop} />
+      )}
       <footer>
         {info ? `${info.name} · ${info.version}` : "WiseNote"}
         {error && <span role="alert">窗口通信失败 · {error}</span>}

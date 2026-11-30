@@ -25,3 +25,31 @@ test("the app info command and Windows bundle use the published contract version
     "#/components/schemas/AppInfo",
   );
 });
+
+test("each journal command carries a business date and single-record lookups also require the daily ID", async () => {
+  const contract = parse(
+    await readFile(new URL("../openapi.yaml", import.meta.url), "utf8"),
+  );
+  for (const [command, argument, targetsExisting] of [
+    ["create_journal_entry", "request", false],
+    ["list_journal_entries", "query", false],
+    ["get_journal_entry", "key", true],
+    ["update_journal_entry", "request", true],
+    ["delete_journal_entry", "key", true],
+  ]) {
+    const operation = contract.paths[`/${command}`].post;
+    assert.equal(operation.operationId, command);
+    const body = operation.requestBody.content["application/json"].schema;
+    assert.deepEqual(body.required, [argument]);
+    const model = body.properties[argument].$ref.split("/").at(-1);
+    const { required, properties } = contract.components.schemas[model];
+    assert.ok(required.includes("entryDate"), command);
+    assert.equal(properties.entryDate.type, "string");
+    assert.equal(required.includes("id"), targetsExisting, command);
+    if (targetsExisting) assert.equal(properties.id.type, "integer");
+    assert.equal(
+      operation.responses.default.$ref,
+      "#/components/responses/Error",
+    );
+  }
+});

@@ -1,8 +1,9 @@
 {
   "identifier": "main-window",
-  "description": "主窗口标题栏控件",
-  "windows": ["main"],
+  "description": "主窗口和日志窗口的标题栏与窗口创建",
+  "windows": ["main", "journal-*"],
   "permissions": [
+    "core:webview:allow-create-webview-window",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-internal-toggle-maximize",

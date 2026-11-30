@@ -14,7 +14,128 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AppInfo"
+  /list_journal_entries:
+    post:
+      operationId: list_journal_entries
+      description: 按业务日期搜索标题或正文，按创建时间和 ID 倒序返回。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [query]
+              properties:
+                query:
+                  $ref: "#/components/schemas/JournalQuery"
+      responses:
+        "200":
+          description: 匹配的日志
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /get_journal_entry:
+    post:
+      operationId: get_journal_entry
+      description: 读取指定日期与 ID 的日志。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key:
+                  $ref: "#/components/schemas/JournalKey"
+      responses:
+        "200":
+          $ref: "#/components/responses/Entry"
+        default:
+          $ref: "#/components/responses/Error"
+  /create_journal_entry:
+    post:
+      operationId: create_journal_entry
+      description: 在选中日期创建日志并返回已提交的记录。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request:
+                  $ref: "#/components/schemas/JournalDraft"
+      responses:
+        "200":
+          $ref: "#/components/responses/Entry"
+        default:
+          $ref: "#/components/responses/Error"
+  /update_journal_entry:
+    post:
+      operationId: update_journal_entry
+      description: 更新指定日期与 ID 对应日志的标题与正文。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request]
+              properties:
+                request:
+                  $ref: "#/components/schemas/JournalEdit"
+      responses:
+        "200":
+          $ref: "#/components/responses/Entry"
+        default:
+          $ref: "#/components/responses/Error"
+  /delete_journal_entry:
+    post:
+      operationId: delete_journal_entry
+      description: 删除指定日期与 ID 的日志。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key:
+                  $ref: "#/components/schemas/JournalKey"
+      responses:
+        "200":
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: "null"
+        default:
+          $ref: "#/components/responses/Error"
 components:
+  responses:
+    Entry:
+      description: 已保存的日志
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JournalEntry"
+    Error:
+      description: IPC 调用失败时返回的来源和原因
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JournalError"
   schemas:
     AppInfo:
       type: object
@@ -24,4 +145,98 @@ components:
         name:
           type: string
         version:
+          type: string
+    JournalKey:
+      type: object
+      additionalProperties: false
+      required: [entryDate, id]
+      properties:
+        entryDate: &entryDate
+          type: string
+          description: 选中日期，格式为 YYYY-MM-DD。
+        id: &journalId
+          type: integer
+          format: int64
+          minimum: 1
+    JournalDraft:
+      type: object
+      additionalProperties: false
+      required: [entryDate, title, body]
+      properties:
+        entryDate: *entryDate
+        title: &title
+          type: string
+          description: 去除首尾空白后必填。
+        body: &body
+          type: string
+          description: 正文可以为空。
+    JournalEdit:
+      type: object
+      additionalProperties: false
+      required: [entryDate, id, title, body]
+      properties:
+        entryDate: *entryDate
+        id: *journalId
+        title: *title
+        body: *body
+    JournalQuery:
+      type: object
+      additionalProperties: false
+      required: [entryDate, search]
+      properties:
+        entryDate: *entryDate
+        search:
+          type: string
+          description: 匹配当日标题或正文，空字符串匹配所有标题。
+        before:
+          $ref: "#/components/schemas/JournalCursor"
+    JournalEntry:
+      type: object
+      additionalProperties: false
+      required: [entryDate, id, title, body, createdAt, updatedAt]
+      properties:
+        entryDate: *entryDate
+        id: *journalId
+        title: *title
+        body: *body
+        createdAt: &utcTimestamp
+          type: string
+          description: UTC 时间戳。
+        updatedAt: *utcTimestamp
+    JournalCursor:
+      type: object
+      additionalProperties: false
+      required: [createdAt, id]
+      properties:
+        createdAt: *utcTimestamp
+        id: *journalId
+    JournalSummary:
+      type: object
+      additionalProperties: false
+      required: [entryDate, id, title, createdAt]
+      properties:
+        entryDate: *entryDate
+        id: *journalId
+        title: *title
+        createdAt: *utcTimestamp
+    JournalPage:
+      type: object
+      additionalProperties: false
+      required: [entries, hasMore]
+      properties:
+        entries:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/JournalSummary"
+        hasMore:
+          type: boolean
+    JournalError:
+      type: object
+      additionalProperties: false
+      required: [source, message]
+      properties:
+        source:
+          type: string
+        message:
           type: string

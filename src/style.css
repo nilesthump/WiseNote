@@ -29,7 +29,7 @@ nav {
   display: flex;
   align-self: stretch;
 }
-button {
+.titlebar button {
   width: 45px;
   border: none;
   background: transparent;
@@ -37,14 +37,14 @@ button {
   font: inherit;
   font-size: 18px;
 }
-button:hover {
+.titlebar button:hover {
   color: white;
   background: #6b7b76;
 }
-.close:hover {
+.titlebar .close:hover {
   background: #bd3035;
 }
-main {
+.home {
   place-self: center;
   text-align: center;
   padding: 2rem;
@@ -85,4 +85,172 @@ footer {
   justify-content: space-between;
   padding: 16px 22px;
   font-size: 12px;
+}
+
+.journal-page {
+  width: min(100%, 44rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.1rem;
+}
+.page-heading h1 {
+  margin: 0.25rem 0 0;
+  font-size: clamp(28px, 6vw, 38px);
+  letter-spacing: 0.025em;
+}
+.page-heading p,
+label {
+  font-size: 14px;
+  color: #3e5e54;
+}
+label,
+.editor {
+  display: grid;
+  gap: 0.45rem;
+}
+.editor {
+  gap: 1.1rem;
+}
+.editor .action,
+.journal-page > .action {
+  justify-self: start;
+  align-self: start;
+}
+input,
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: #173830;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #abc0b6;
+  border-radius: 0.7rem;
+  background: white;
+}
+textarea {
+  resize: vertical;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+:focus-visible {
+  outline: 2px solid #156c5b;
+  outline-offset: 2px;
+}
+.actions,
+.launcher {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.launcher {
+  margin-top: 1.5rem;
+  justify-content: center;
+  text-align: left;
+}
+.actions {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+.action,
+.entries li {
+  background: linear-gradient(160deg, #fff, #eef6f1);
+  border: 1px solid #b6cdc2;
+  border-radius: 1.3rem;
+  box-shadow: inset 0 1px 3px #fff;
+}
+.action,
+.entries button {
+  font: inherit;
+  color: inherit;
+}
+.action {
+  padding: 0.65rem 1.3rem;
+  transition: transform 0.14s;
+}
+.action:hover:enabled {
+  transform: scale(1.025);
+}
+.primary {
+  background: linear-gradient(145deg, #326c5d, #214f43);
+  color: white;
+  box-shadow: none;
+}
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.entries li {
+  display: flex;
+  align-items: center;
+  padding: 0 0.4rem;
+}
+.entries button {
+  background: transparent;
+  border: 0;
+}
+.entries .entry {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  padding: 0.8rem;
+}
+.entries .remove {
+  color: #a72b34;
+  font-size: 1.4rem;
+  padding: 0.3rem 0.8rem;
+}
+.entries button:hover {
+  text-decoration: underline;
+}
+.empty {
+  padding: 1.6rem 0;
+  text-align: center;
+}
+.feedback {
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.8rem;
+  background: #eaf4ee;
+}
+.home .feedback {
+  margin-top: 1rem;
+}
+.error,
+.error p {
+  color: #992c34;
+  background: #fff1f0;
+}
+dialog {
+  width: min(22rem, 85vw);
+  color: inherit;
+  border-radius: 1rem;
+  padding: 1.3rem;
+  border: 1px solid #b6cdc2;
+}
+dialog p {
+  overflow-wrap: anywhere;
+}
+dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 20px;
+}
+dialog::backdrop {
+  background: #193d343d;
+}
+.danger {
+  color: #a02632;
 }
