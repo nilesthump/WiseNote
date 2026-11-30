@@ -13,7 +13,7 @@ const edge = ["ProgramFiles(x86)", "ProgramFiles"]
   .map((key) => join(process.env[key], "Microsoft/Edge/Application/msedge.exe"))
   .find(existsSync);
 
-export function testInEdge(name, check, flags = []) {
+export function testInEdge(name, check, { reducedMotion = false } = {}) {
   test(
     name,
     {
@@ -21,43 +21,49 @@ export function testInEdge(name, check, flags = []) {
     },
     async (t) => {
       const profile = await mkdtemp(join(tmpdir(), "wisenote-edge-"));
-      t.after(() =>
-        rm(profile, {
-          recursive: true,
-          force: true,
-          maxRetries: 5,
-          retryDelay: 200,
-        }),
-      );
       const server = await createServer({
+        cacheDir: join(profile, "vite"),
         logLevel: "error",
-        server: { host: "127.0.0.1", port: 0, hmr: false },
+        server: {
+          host: "127.0.0.1",
+          port: 0,
+          hmr: false,
+          fs: { allow: [process.cwd(), join(profile, "vite")] },
+        },
         plugins: [
           {
             name: "desktop-test-fixture",
             transformIndexHtml(html) {
               return html.replace(
                 'src="/src/main.tsx"></script>',
-                `> (${check.toString()})().then(()=>{ document.body.dataset.result = "passed"; }).catch(error => { document.body.dataset.result = error.message; });</script>`,
+                `> (${check.toString()})(${reducedMotion}).then(()=>{ document.body.dataset.result = "passed"; }).catch(error => { document.body.dataset.result = error.message; });</script>`,
               );
             },
           },
         ],
       });
-      t.after(() => server.close());
+      t.after(async () => {
+        await server.close();
+        await rm(profile, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 200,
+        });
+      });
       await server.listen();
       const url = server.resolvedUrls.local[0] + "?zone=UTC";
       const { stdout } = await promisify(execFile)(
         edge,
         [
-          ...flags,
+          ...(reducedMotion ? ["--force-prefers-reduced-motion"] : []),
           "--headless",
           "--disable-gpu",
           "--no-first-run",
           "--window-size=1000,800",
           "--virtual-time-budget=6000",
           "--dump-dom",
-          "--user-data-dir=" + profile,
+          "--user-data-dir=" + join(profile, "browser"),
           url,
         ],
         { timeout: 45_000, windowsHide: true },
