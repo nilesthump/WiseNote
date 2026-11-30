@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -174,14 +173,16 @@ function ScheduleBar({
   segment: ScheduleSegment;
   onOpen: () => void;
 }) {
-  const { column, span, lane, startTime, endTime, name, id } = segment;
+  const { span, lane, startTime, endTime, name, id } = segment;
   return (
     <DewButton
       className="schedule-bar"
       title={[startTime, endTime, name].filter(Boolean).join(" ")}
       aria-label={`日程详情 · ${name}`}
       backgroundColor={`hsl(${(id * 67) % 360} 75% 84%)`}
-      style={{ gridColumn: `${column + 1} / span ${span}`, gridRow: lane + 1 }}
+      // Anchor the strip in its first date cell and include the gaps it crosses.
+      width={`calc(${span * 100}% + ${span - 1} * var(--day-gap) - 2 * var(--bar-inset))`}
+      style={{ gridRow: lane + 1 }}
       onClick={onOpen}
     >
       {segment.singleDay ? (
@@ -275,6 +276,10 @@ export function Calendar({
         </p>
       )}
       <table className="calendar-table" aria-label={`${month} 日历`}>
+        <colgroup>
+          <col className="report-column" />
+          <col span={7} />
+        </colgroup>
         <thead>
           <tr>
             <td />
@@ -288,50 +293,46 @@ export function Calendar({
         </thead>
         <tbody>
           {weeks.map((week, weekIndex) => (
-            <Fragment key={week[0].date}>
-              <tr className="date-row">
-                <th scope="row" rowSpan={2}>
-                  {week[0].supported && (
-                    <ReportAction kind="周报" start={week[0].date}>
-                      周报
-                    </ReportAction>
-                  )}
-                </th>
-                {week.map((day) => (
-                  <td key={day.date}>
-                    <DewButton
-                      className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
-                      disabled={!day.supported}
-                      aria-label={day.date}
-                      aria-current={day.date === today ? "date" : undefined}
-                      onClick={() =>
-                        void openPage(openJournalWindow("day", day.date))
-                      }
-                    >
-                      {day.day}
-                    </DewButton>
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <td colSpan={7} className="schedule-tracks-cell">
+            <tr key={week[0].date}>
+              <th scope="row">
+                {week[0].supported && (
+                  <ReportAction kind="周报" start={week[0].date}>
+                    周报
+                  </ReportAction>
+                )}
+              </th>
+              {week.map((day, column) => (
+                <td key={day.date} className="date-cell">
+                  <DewButton
+                    className={`calendar-date${day.inMonth ? "" : " outside-month"}`}
+                    disabled={!day.supported}
+                    aria-label={day.date}
+                    aria-current={day.date === today ? "date" : undefined}
+                    onClick={() =>
+                      void openPage(openJournalWindow("day", day.date))
+                    }
+                  >
+                    {day.day}
+                  </DewButton>
                   <div
                     className="schedule-tracks"
-                    ref={weekIndex === 0 ? tracks : undefined}
+                    ref={weekIndex === 0 && column === 0 ? tracks : undefined}
                   >
-                    {segments[weekIndex].map((segment) => (
-                      <ScheduleBar
-                        key={`${segment.id}-${segment.column}`}
-                        segment={segment}
-                        onOpen={() =>
-                          void openPage(openSchedule(segment.id, zone))
-                        }
-                      />
-                    ))}
+                    {segments[weekIndex]
+                      .filter((segment) => segment.column === column)
+                      .map((segment) => (
+                        <ScheduleBar
+                          key={segment.id}
+                          segment={segment}
+                          onOpen={() =>
+                            void openPage(openSchedule(segment.id, zone))
+                          }
+                        />
+                      ))}
                   </div>
                 </td>
-              </tr>
-            </Fragment>
+              ))}
+            </tr>
           ))}
         </tbody>
       </table>
