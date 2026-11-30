@@ -11,6 +11,7 @@ import { businessDate } from "./businessDate";
 import { showBubble } from "./bubbles";
 import { JournalDay } from "./JournalDay";
 import { JournalEditor } from "./JournalEditor";
+import { ReportReader } from "./ReportReader";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { ScheduleList } from "./ScheduleList";
 import { errorMessage, onJournalChange } from "./journal";
@@ -68,11 +69,29 @@ function Page({
 
 function App() {
   const { preferences, error } = usePreferences();
+  useEffect(() => {
+    if (!preferences) return;
+    document.documentElement.lang = preferences.language;
+    document.title = translatedWindowTitle(
+      params.get("title") ?? "智记 · WiseNote",
+    );
+  }, [preferences]);
   if (!preferences) return null;
   setLanguage(
     preferences.language,
     preferences.packs.find((p) => p.locale === preferences.language)?.messages,
   );
+  if (view === "report") {
+    const kind = params.get("kind");
+    if (kind === "day" || kind === "week" || kind === "month") {
+      return (
+        <ReportReader
+          kind={kind}
+          periodStart={params.get("periodStart") ?? ""}
+        />
+      );
+    }
+  }
   return <AppContents preferences={preferences} settingsError={error} />;
 }
 
@@ -85,12 +104,6 @@ function AppContents({
 }) {
   const { zone } = preferences;
   const [tab, setTab] = useState<SettingsTab>("常规");
-  useEffect(() => {
-    document.documentElement.lang = preferences.language;
-    document.title = translatedWindowTitle(
-      params.get("title") ?? "智记 · WiseNote",
-    );
-  }, [preferences]);
   async function changeZone(selected: string) {
     setFeedback("");
     try {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { JournalSummary } from "./models";
 import { JournalList } from "./JournalList";
 import { DayStatus } from "./DayStatus";
+import { ReportActions } from "./ReportActions";
 import { DewButton } from "./DewButton";
 import {
   errorMessage,
@@ -133,9 +134,7 @@ export function JournalDay({
       />
       <div className="actions">
         <DewButton onClick={() => openEditor()}>{t("新增日志")}</DewButton>
-        <DewButton disabled title={t("此开发版本尚未开放报告生成")}>
-          {t("生成日报")}
-        </DewButton>
+        <ReportActions kind="day" periodStart={entryDate} />
       </div>
       {selected && (
         <DeleteDialog
