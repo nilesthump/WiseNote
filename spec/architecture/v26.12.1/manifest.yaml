@@ -1,0 +1,15 @@
+identity: WiseNote
+version: 26.12.1
+revision: 1
+date: "2026-12-02"
+supersedes: ../v26.12.0-r2/manifest.yaml
+authority: ../../26.12.1/requirements/REQUIREMENTS.md
+change: 纳入数据目录与安装器恢复、模型凭据与端点、SSE 报告生成、跨屏通知和完整语言包键目录。
+documents:
+  markdown: ARCHITECTURE.md
+  pdf: ARCHITECTURE.pdf
+diagrams:
+  - id: report-flow
+    section: ARCH-003
+    source: diagrams/report-flow.puml
+    image: diagrams/report-flow.png

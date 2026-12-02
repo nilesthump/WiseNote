@@ -1,0 +1,38 @@
+@startuml
+hide footbox
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam dpi 148
+skinparam shadowing false
+skinparam BackgroundColor white
+skinparam sequence {
+  ArrowColor #265653
+  ParticipantBorderColor #819B98
+  ParticipantBackgroundColor #EFF5F3
+  LifeLineBorderColor #98A9AA
+  GroupBorderColor #819B98
+}
+participant "报告窗口" as UI
+participant "Rust 报告任务" as Core
+database "活动业务库" as DB
+participant "选中模型端点" as LLM
+UI -> Core : 生成指定周期，合并同周期请求
+Core -> DB : 读取素材与选中配置
+DB --> Core : 快照就绪，释放读事务
+loop 预算允许发送，任务尚未结束
+  Core -> LLM : 发送本轮完整消息
+  alt 流正常结束
+    LLM --> Core : SSE 文本增量及结束信号
+    Core -> Core : 整篇校验，合格即结束循环\n未通过时按预算反馈具体原因
+  else 网络中断或超时
+    Core -> Core : 丢弃残片，原消息重发\n整项任务额外重试最多三次
+  end
+end
+alt 获得合格候选
+  Core -> DB : 单次事务提交 HTML 和新修订
+  DB --> Core : 提交成功
+  Core --> UI : 通知新修订可读
+else 失败
+  Core --> UI : 显示原因，保留上次成功修订
+end
+@enduml
