@@ -45,7 +45,16 @@ function Get-FieldPattern($editor, $name) {
     $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
 }
 
-function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Title = 'SHIP journal', [switch]$CheckBubble) {
+function Test-InstalledReport($process, $detail, $day) {
+    Invoke-AppButton $detail '查看日报'
+    $report = Find-AppWindow $process "日报 · $day"
+    $text = [Windows.Automation.ControlType]::Text
+    $null = Find-FormControl $report $text "取数截止 $day · 第 3 版"
+    $null = Find-FormControl $report $text '26.12.0 report'
+    Write-Host "Opened saved daily report for $day and read revision 3 and its offline body."
+}
+
+function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Title = 'SHIP journal', [switch]$CheckBubble, [switch]$CheckReport) {
     $body = 'Data retained across upgrade.'
     $process = Start-Process -FilePath $executable -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
     try {
@@ -71,6 +80,7 @@ function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Titl
                 }
             }
         }
+        if ($CheckReport) { Test-InstalledReport $process $detail $day }
         Invoke-AppButton $detail $title
         $reader = Find-AppWindow $process "日志详情 · $day"
         if ((Get-FieldPattern $reader '正文（可选）').Current.Value -cne $body) {

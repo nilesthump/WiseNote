@@ -1,5 +1,5 @@
 # Run after the Windows production build, in a fresh disposable Windows profile.
-param([switch]$DisposableProfile)
+param([switch]$DisposableProfile, [switch]$FreshInstall)
 $ErrorActionPreference = 'Stop'
 
 if (-not $DisposableProfile -and $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -44,7 +44,7 @@ function Get-BaselineInstaller($work) {
 }
 
 function Test-FixtureStore($operation, $directory) {
-    & node "$PSScriptRoot/installed-storage.mjs" $operation "$directory/wisenote.sqlite3" $day
+    & node "$PSScriptRoot/installed-storage.mjs" $operation "$directory/wisenote.sqlite3" $day $cipherHash
     if ($LASTEXITCODE -ne 0) { throw "SQLite fixture $operation failed in $directory" }
 }
 
@@ -70,7 +70,8 @@ function Invoke-SilentInstaller($file, [string]$arguments = '/S') {
 }
 
 Assert-CleanProfile
-$null = Get-Item -LiteralPath $installer
+$installerVersion = (Get-Item -LiteralPath $installer).VersionInfo.FileVersionRaw
+if ($installerVersion -ne [version]"$($config.version).0") { throw "Unexpected installer version $installerVersion" }
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $work = Join-Path $tempRoot ("wisenote-ship-" + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
@@ -83,32 +84,37 @@ $sourceVolume = [IO.Path]::GetPathRoot($dataDir)
 $migrationRoot = if ([IO.Path]::GetPathRoot($root) -ne $sourceVolume) { $root } else { $work }
 $dataFixture = Join-Path $migrationRoot ("wisenote-data-" + [Guid]::NewGuid().ToString('N'))
 $destination = Join-Path $dataFixture '迁移 数据'
-$day = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'China Standard Time').ToString('yyyy-MM-dd')
+$zone = if ($FreshInstall) { 'China Standard Time' } else { 'Tokyo Standard Time' }
+$day = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, $zone).ToString('yyyy-MM-dd')
 $oldArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 try {
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
+    if ($FreshInstall) {
+        Invoke-InstallerWizard -InstallerPath $installer -InstallDirectory $chosen
+        Assert-InstalledVersion $chosen $config.version
+        if ((Get-FileHash -LiteralPath $settings).Hash -ne
+            (Get-FileHash -LiteralPath "$root/src-tauri/nsis/settings.toml").Hash) { throw 'New install lacks the default config' }
+        Test-InstalledJournal $app $day -Create
+        $activeHash = (Get-FileHash -LiteralPath $settings).Hash
+        Move-Item -LiteralPath $settings -Destination "$work/settings.saved"
+        Test-InstalledJournal $app $day
+        if ((Get-FileHash -LiteralPath $settings).Hash -ne $activeHash) { throw 'Fresh install lost settings during repair' }
+        Write-Host "Installed $installerVersion in $chosen, saved and reopened a journal after configuration repair."
+        return
+    }
     $baseline = Get-BaselineInstaller $work
-    $fresh = Join-Path $work '首次 安装'
-    Invoke-SilentInstaller $installer "/S /NS /D=$fresh"
-    Assert-InstalledVersion $fresh $config.version
-    if ((Get-FileHash -LiteralPath "$fresh/settings.toml").Hash -ne
-        (Get-FileHash -LiteralPath "$root/src-tauri/nsis/settings.toml").Hash) { throw 'New install lacks the default config' }
-    Invoke-SilentInstaller "$fresh/uninstall.exe" "/S _?=$fresh"
     Invoke-InstallerWizard -InstallerPath $baseline -InstallDirectory $chosen
     Assert-InstalledVersion $chosen $baselineVersion
-    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
-    Test-InstalledJournal $app $day -Create
-    if (-not (Test-Path -LiteralPath "$dataDir/wisenote.sqlite3" -PathType Leaf)) {
-        throw 'First launch did not create the database in local app data'
-    }
-    Test-InstalledJournal $app $day
-    Test-FixtureStore seed $dataDir
     # Seed a 26.12.0 TOML including a language pack and legacy model settings.
     $null = New-Item -ItemType Directory -Path $settingsDir -Force
-    [IO.File]::WriteAllText($legacy, @'
+    $cipher = [Security.Cryptography.ProtectedData]::Protect(
+        [Text.Encoding]::UTF8.GetBytes('SHIP fixture'), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+    $cipherHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($cipher))
+    [IO.File]::WriteAllText($legacy, @"
 [general]
-language = "zh-CN"
-zone = "Asia/Shanghai"
-country = "CN"
+language = "fr"
+zone = "Asia/Tokyo"
+country = "JP"
 [[general.packs]]
 locale = "fr"
 name = "Français"
@@ -116,16 +122,26 @@ name = "Français"
 "界面语言" = "Langue"
 [llm]
 base_url = "https://example.test/v1"
-'@)
+model = "ship-fixture"
+api_key_dpapi = "$([Convert]::ToBase64String($cipher))"
+"@)
+    Test-InstalledJournal $app $day -Create
+    if (-not (Test-Path -LiteralPath "$dataDir/wisenote.sqlite3" -PathType Leaf)) {
+        throw 'First launch did not create the database in local app data'
+    }
+    Test-InstalledJournal $app $day
+    Test-FixtureStore seed $dataDir
     $legacyHash = (Get-FileHash -LiteralPath $legacy).Hash
     Invoke-SilentInstaller $installer
     Assert-InstalledVersion $chosen $config.version
     if ((Get-FileHash -LiteralPath $settings).Hash -ne $legacyHash) { throw 'Upgrade lost legacy settings' }
-    Test-InstalledJournal $app $day
+    Test-InstalledJournal $app $day -CheckReport
     foreach ($path in @($settings, "$chosen/settings.recovery.toml")) {
         $cleaned = [IO.File]::ReadAllText($path)
-        if ($cleaned.Contains('base_url') -or -not $cleaned.Contains('Langue')) {
-            throw "First launch did not migrate the model and preserve the language pack in $path"
+        if ($cleaned.Contains('api_key_dpapi') -or $cleaned.Contains('base_url') -or
+            $cleaned -notmatch '(?m)^country = "JP"' -or $cleaned -notmatch '(?m)^zone = "Asia/Tokyo"' -or
+            $cleaned -notmatch '(?m)^language = "fr"' -or -not $cleaned.Contains('Langue')) {
+            throw "First launch did not migrate the model and preserve the region and language pack in $path"
         }
     }
     Set-InstalledDataDirectory $app $destination
@@ -135,7 +151,7 @@ base_url = "https://example.test/v1"
     $migratedHash = (Get-FileHash -LiteralPath $settings).Hash
     Invoke-SilentInstaller $installer
     if ((Get-FileHash -LiteralPath $settings).Hash -ne $migratedHash) { throw 'Overlay replaced active settings' }
-    Test-InstalledJournal $app $day -Title 'Migrated journal'
+    Test-InstalledJournal $app $day -Title 'Migrated journal' -CheckReport
     Move-Item -LiteralPath $settings -Destination "$work/settings.saved"
     Test-InstalledJournal $app $day -Title 'Migrated journal'
     if ((Get-FileHash -LiteralPath $settings).Hash -ne $migratedHash) { throw 'Repair did not restore active settings' }
