@@ -22,7 +22,7 @@ impl Fixture {
 
     fn generate(&self, day: u8, model: &str) -> JoinHandle<Completion> {
         let endpoint = ModelConfig {
-            base_url: self.endpoint.url(),
+            base_url: self.endpoint.url("/custom/v1"),
             model: model.into(),
             api_key: "fixture-key".into(),
         };
@@ -173,6 +173,8 @@ fn endpoint_context_rejection_truncation_and_unusable_html_are_recoverable() {
     run(async {
         let fixture = Fixture::new().await;
         for (status, reply, reason) in [
+            (401, json!({}), "拒绝认证"),
+            (404, json!({}), "模型不存在"),
             (
                 400,
                 json!({"error":{"code":"context_length_exceeded"}}),
@@ -191,13 +193,17 @@ fn endpoint_context_rejection_truncation_and_unusable_html_are_recoverable() {
             ),
         ] {
             let task = fixture.generate(2, "configured");
-            fixture
-                .endpoint
-                .receive()
-                .await
-                .respond(status, &reply)
-                .await;
-            assert!(task.await.unwrap().unwrap_err().message.contains(reason));
+            let call = fixture.endpoint.receive().await;
+            assert!(
+                call.headers
+                    .starts_with("POST /custom/v1/chat/completions ")
+            );
+            call.respond(status, &reply).await;
+            let failure = task.await.unwrap().unwrap_err();
+            assert!(failure.message.contains(reason));
+            if status != 200 {
+                assert!(failure.message.contains(&format!("HTTP {status}")));
+            }
         }
     });
 }

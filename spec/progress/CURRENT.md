@@ -6,7 +6,9 @@
 
 **#11 数据目录与启动恢复** 由 [PR #20](https://github.com/nilesthump/WiseNote/pull/20) 交付，领取基线为 [PR #19](https://github.com/nilesthump/WiseNote/pull/19) 的远端 main 合入提交 `3c7fcdd`。本地 Windows 已通过 38 项前端测试、51 项 Rust 测试及 x64 NSIS 构建。[数据目录与修复验收](../26.12.1/evidence/storage.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/20/checks) · [合入记录](https://github.com/nilesthump/WiseNote/pull/20)
 
-#11 合并后，下一项为 **#13 模型端点地址**。#15 等待 #11、#13 合入，#14 等待 #15 合入。#12、#16 可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。
+**#13 模型端点地址** 由 [PR #21](https://github.com/nilesthump/WiseNote/pull/21) 交付，领取基线为 #11 的远端 main 合入提交 `0769768`。本地 Windows 通过 39 项前端测试和 53 项 Rust 测试，七组新旧地址通过回环服务生成 14 次日报。[端点验收](../26.12.1/evidence/endpoint.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/21/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/21)
+
+#13 合入后领取 **#15 多凭据与选中配置**，#14 等待 #15 合入。#12、#16 可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。
 
 ## 设计审核记录
 

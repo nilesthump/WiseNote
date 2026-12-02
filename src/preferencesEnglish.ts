@@ -17,8 +17,33 @@ export const preferencesEnglish: Record<string, string> = {
   模型设置格式无效: "Invalid model settings.",
   "无法读取已保存的密钥，请重新填写":
     "The saved key could not be read. Enter it again.",
-  "请输入含版本路径的 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段":
-    "Enter an HTTP or HTTPS URL with a version path. Remove credentials, query parameters and fragments.",
+  "可填写 HTTP(S) 根地址、版本或代理前缀，也可粘贴完整的 /chat/completions 地址。保存后显示 API 前缀。":
+    "Enter an HTTP(S) root URL, a version or proxy prefix, or a full /chat/completions URL. The field shows the API prefix after saving.",
+  "请输入 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段":
+    "Enter an HTTP or HTTPS URL. Remove credentials, query parameters and fragments.",
+  "模型端点或模型不存在，请检查地址和模型名称":
+    "Endpoint or model not found. Check the URL and model name.",
+  "模型端点拒绝认证，请检查 API key 和模型权限":
+    "Authentication failed. Check your API key and model permissions.",
+  "端点未返回唯一可用模型，请在 API-KEY 设置中填写模型名称":
+    "Model discovery requires exactly one available model. Enter a model name in API-KEY settings.",
+  "获取模型列表失败，请填写模型名称。{detail}":
+    "Could not retrieve the model list. Enter a model name. {detail}",
+  "{detail}（HTTP {status}）": "{detail} (HTTP {status})",
+  模型端点的上下文或输出限额不足:
+    "The endpoint's context or output limit is too low.",
+  "模型端点拒绝参数，请检查模型名称、上下文和输出上限":
+    "The endpoint rejected the parameters. Check the model name, context and output limit.",
+  模型端点请求超时: "The model request timed out.",
+  "模型端点连接或传输失败，请检查地址和网络":
+    "The model connection or transfer failed. Check the URL and network.",
+  "模型端点限流或配额不足，请稍后重试":
+    "The endpoint rate limit or quota was reached. Try again later.",
+  "模型端点要求重定向，请填写最终地址":
+    "The endpoint requested a redirect. Enter the final URL.",
+  模型端点返回错误: "The model endpoint returned an error.",
+  模型端点响应体过大: "The model response was too large.",
+  "模型端点返回了无效 JSON": "The model endpoint returned invalid JSON.",
   请先填写模型地址: "Enter a model endpoint first.",
   "密钥不能包含空白、控制字符或非 ASCII 字符":
     "The key must contain printable ASCII characters without spaces.",

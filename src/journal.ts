@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t, translateEndpointError } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { openPageWindow } from "./pageWindow";
 import type {
@@ -55,8 +55,13 @@ export const journal = {
 
 export function errorMessage(cause: unknown) {
   if (cause && typeof cause === "object" && "message" in cause) {
-    const source = "source" in cause ? `${t(String(cause.source))} · ` : "";
-    return source + t(String(cause.message));
+    const source = "source" in cause ? String(cause.source) : "";
+    const message = String(cause.message);
+    const detail =
+      source === "HTTP" || source === "LLM"
+        ? translateEndpointError(message)
+        : t(message);
+    return source ? `${t(source)} · ${detail}` : detail;
   }
   return String(cause);
 }

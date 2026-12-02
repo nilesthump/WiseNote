@@ -167,6 +167,20 @@ export function t(key: string, values?: Record<string, string | number>) {
   );
 }
 
+export function translateEndpointError(message: string) {
+  if (Object.hasOwn(messages, message)) return t(message);
+  const discovery = "获取模型列表失败，请填写模型名称。";
+  const isDiscovery = message.startsWith(discovery);
+  const reason = isDiscovery ? message.slice(discovery.length) : message;
+  const http = /^(.*)（HTTP (\d{3})）$/u.exec(reason);
+  const detail = http
+    ? t("{detail}（HTTP {status}）", { detail: t(http[1]), status: http[2] })
+    : t(reason);
+  return isDiscovery
+    ? t("获取模型列表失败，请填写模型名称。{detail}", { detail })
+    : detail;
+}
+
 export function calendarLabel(date: Date, style: keyof typeof formats) {
   let formatter = formatters.get(style);
   if (!formatter) {
