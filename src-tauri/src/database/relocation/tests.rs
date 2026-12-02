@@ -130,7 +130,7 @@ fn conflicts_sidecars_and_config_commit_failure_preserve_source_and_foreign_file
 
 #[test]
 fn restart_resolves_partial_copy_publication_and_committed_path() {
-    for phase in ["copying", "published", "foreign", "committed"] {
+    for phase in ["copying", "published", "offline", "foreign", "committed"] {
         let old = tempfile::tempdir().unwrap();
         let target = tempfile::tempdir().unwrap();
         let db = Database::new(old.path().into());
@@ -157,9 +157,22 @@ fn restart_resolves_partial_copy_publication_and_committed_path() {
             }
         }
         drop(db);
+        let disconnected = target.path().with_extension("offline");
+        if phase == "offline" {
+            fs::rename(target.path(), &disconnected).unwrap();
+        }
         let selected = (phase == "committed").then(|| target.path().to_owned());
         let reopened = Database::load(old.path().into(), || Ok(selected)).unwrap();
         assert_eq!(reopened.with_store(|s| count(s)).unwrap(), 1);
+        if phase == "offline" {
+            assert!(record.exists());
+            fs::rename(&disconnected, target.path()).unwrap();
+            reopened
+                .switch_directory(target.path(), |_| Ok(()))
+                .unwrap();
+            assert!(!record.exists());
+            continue;
+        }
         assert!(!record.exists());
         assert!(!stage.exists());
         match phase {

@@ -70,8 +70,11 @@ pub(crate) fn load(
         let selected = SettingsFile::configured_directory(&doc)?;
         // A crash between the mirror and primary renames leaves the primary authoritative.
         // Repair the mirror before database recovery removes an uncommitted snapshot.
-        file.reconcile_recovery_copy()
-            .map_err(|e| error("配置恢复副本", e.to_string()))?;
+        if let Err(e) = file.reconcile_recovery_copy() {
+            // A read-only install can still use its valid primary configuration.
+            // Changes require both files to be writable in update_document.
+            eprintln!("无法刷新设置恢复副本：{e}");
+        }
         Ok(selected)
     })?;
     Ok((file, database))

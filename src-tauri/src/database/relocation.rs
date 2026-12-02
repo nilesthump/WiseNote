@@ -78,7 +78,7 @@ impl Database {
         let create = configured.is_none() && !initialized;
         let directory = configured.unwrap_or_else(|| default_dir.clone());
         let directory = canonical(&directory)?;
-        PendingSwitch::recover(&default_dir, &directory)?;
+        PendingSwitch::recover(&default_dir, &directory, Recovery::Startup)?;
         let db = directory.join(DATABASE);
         let store = if create {
             Store::open(&db)
@@ -128,7 +128,7 @@ impl Database {
         if target == active.directory {
             return Ok(target);
         }
-        PendingSwitch::recover(&self.default_dir, &active.directory)?;
+        PendingSwitch::recover(&self.default_dir, &active.directory, Recovery::BeforeMove)?;
         let staged = tempfile::Builder::new()
             .prefix(".wisenote-switch-")
             .rand_bytes(24)
@@ -194,6 +194,11 @@ struct PendingSwitch {
     directory: PathBuf,
     stage: String,
     digest: Option<[u8; 32]>,
+}
+
+enum Recovery {
+    Startup,
+    BeforeMove,
 }
 
 impl PendingSwitch {
@@ -274,7 +279,7 @@ impl PendingSwitch {
             .is_ok_and(|stage| stage == self.stage)
     }
 
-    fn recover(default_dir: &Path, active: &Path) -> Result<(), StorageError> {
+    fn recover(default_dir: &Path, active: &Path, recovery: Recovery) -> Result<(), StorageError> {
         let record = default_dir.join(PENDING);
         let bytes = match fs::read(&record) {
             Ok(bytes) => bytes,
@@ -290,21 +295,19 @@ impl PendingSwitch {
         {
             return Err(path_error(&record, "迁移记录格式无效"));
         }
-        // An uncommitted move to a disconnected drive must not prevent the old library opening.
-        // Keep the record so that a later retry can clean the snapshot after reconnection.
-        if active != pending.directory
-            && !pending
-                .directory
-                .try_exists()
-                .map_err(|e| path_error(&pending.directory, e))?
-        {
-            return Ok(());
+        // If the destination is locked or offline, the old library remains usable. Retain
+        // the journal and complete cleanup before accepting the next move.
+        let cleanup = pending.finish(&record, active);
+        if matches!(recovery, Recovery::Startup) && active != pending.directory {
+            Ok(())
+        } else {
+            cleanup
         }
-        pending.finish(&record, active)
     }
 
     fn finish(&self, record: &Path, active: &Path) -> Result<(), StorageError> {
         let published = self.directory.join(DATABASE);
+        fs::metadata(&self.directory).map_err(|e| path_error(&self.directory, e))?;
         if active == self.directory {
             let connection =
                 Connection::open_with_flags(&published, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
