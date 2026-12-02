@@ -40,10 +40,9 @@ function Get-FieldPattern($editor, $name) {
     $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
 }
 
-function Test-InstalledJournal($executable, $day, [switch]$Create) {
-    $title = 'SHIP journal'
+function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Title = 'SHIP journal') {
     $body = 'Data retained across upgrade.'
-    $process = Start-Process -FilePath $executable -PassThru -WindowStyle Hidden
+    $process = Start-Process -FilePath $executable -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
     try {
         $main = Find-AppWindow $process '智记 · WiseNote'
         Invoke-AppButton $main $day
@@ -63,6 +62,59 @@ function Test-InstalledJournal($executable, $day, [switch]$Create) {
         Invoke-AppButton $main '关闭'
         if (-not $process.WaitForExit(15000) -or $process.ExitCode -ne 0) {
             throw 'WiseNote did not exit cleanly after closing its main window'
+        }
+    } finally {
+        if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        $process.Dispose()
+    }
+}
+
+function Select-InstalledFolder($settings, $process, $directory) {
+    Invoke-AppButton $settings '选择文件夹'
+    $dialogCondition = [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id),
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770'))
+    $dialog = Wait-ForControl 'native folder picker' {
+        $owned = $settings.FindFirst([Windows.Automation.TreeScope]::Children, $dialogCondition)
+        if ($owned) { return $owned }
+        [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $dialogCondition)
+    }
+    # The native picker opens at the active directory. IDOK selects the displayed folder in any OS language.
+    $confirmCondition = [Windows.Automation.AndCondition]::new(
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button),
+        [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1'))
+    $button = Wait-ForControl 'native select-folder button' {
+        $dialog.FindFirst([Windows.Automation.TreeScope]::Descendants, $confirmCondition)
+    }
+    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $apply = Find-FormControl $settings ([Windows.Automation.ControlType]::Button) '应用目录'
+    $null = Wait-ForControl 'selected folder ready to apply' { $apply.Current.IsEnabled }
+    if ((Get-FieldPattern $settings '数据目录').Current.Value -ne $directory) { throw 'Picker returned a different folder' }
+    $apply.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForControl 'same-folder migration to finish' {
+        -not $apply.Current.IsEnabled -and (Find-FormControl $settings ([Windows.Automation.ControlType]::Button) '选择文件夹').Current.IsEnabled
+    }
+}
+
+function Set-InstalledDataDirectory($executable, $directory) {
+    $process = Start-Process -FilePath $executable -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
+    try {
+        $main = Find-AppWindow $process '智记 · WiseNote'
+        Invoke-AppButton $main '设置'
+        $settings = Find-AppWindow $process '设置'
+        (Get-FieldPattern $settings '数据目录').SetValue($directory)
+        Invoke-AppButton $settings '应用目录'
+        $null = Wait-ForControl 'the migrated database' { Test-Path -LiteralPath "$directory/wisenote.sqlite3" -PathType Leaf }
+        $null = Wait-ForControl 'the saved directory' {
+            (Get-Content -Raw -LiteralPath (Join-Path (Split-Path $executable) 'settings.toml')).Contains('迁移 数据')
+        }
+        $null = Wait-ForControl 'folder chooser after migration' {
+            (Find-FormControl $settings ([Windows.Automation.ControlType]::Button) '选择文件夹').Current.IsEnabled
+        }
+        Select-InstalledFolder $settings $process $directory
+        Invoke-AppButton $main '关闭'
+        if (-not $process.WaitForExit(15000) -or $process.ExitCode -ne 0) {
+            throw 'WiseNote did not exit cleanly after directory migration'
         }
     } finally {
         if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }

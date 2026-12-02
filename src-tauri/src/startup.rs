@@ -116,6 +116,34 @@ mod tests {
     }
 
     #[test]
+    fn startup_reconciles_an_interrupted_settings_write_before_opening_the_database() {
+        let install = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let path = install.path().join("settings.toml");
+        let mirror = install.path().join("settings.recovery.toml");
+        fs::write(&path, "# last committed configuration\n").unwrap();
+        fs::write(&mirror, "data_directory = 'interrupted'").unwrap();
+        let (_file, db) = load(
+            &install.path().join("wisenote.exe"),
+            data.path().into(),
+            "26.12.1",
+        )
+        .unwrap();
+        assert_eq!(fs::read(mirror).unwrap(), fs::read(path).unwrap());
+        assert_eq!(db.directory(), dunce::canonicalize(data.path()).unwrap());
+    }
+
+    #[test]
+    fn unreadable_configuration_fails_without_launching_repair() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = SettingsFile(dir.path().into());
+        fs::create_dir(file.0.join("settings.toml")).unwrap();
+        let err = restore_config(&file, || panic!()).unwrap_err();
+        assert_eq!(err.source, "filesystem");
+        assert!(err.message.contains("settings.toml"));
+    }
+
+    #[test]
     fn installer_can_restore_on_first_or_final_attempt() {
         for expected in [1, 4] {
             let dir = tempfile::tempdir().unwrap();
