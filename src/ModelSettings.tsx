@@ -59,7 +59,7 @@ export function ModelSettingsPanel() {
             label="Base URL"
             saved={settings.baseUrl}
             save={save}
-            placeholder="https://api.example.com/v1"
+            placeholder="https://api.example.com"
           />
           <SettingInput
             field="apiKey"
@@ -108,6 +108,14 @@ function SettingInput({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const hasKey = keyStatus === "ready" || keyStatus === "unreadable";
+  const hint =
+    field === "baseUrl"
+      ? t(
+          "可填写 HTTP(S) 根地址、版本或代理前缀，也可粘贴完整的 /chat/completions 地址。保存后显示 API 前缀。",
+        )
+      : keyStatus === "unreadable"
+        ? t("无法解密已保存的密钥，请重新输入。")
+        : undefined;
 
   async function commit(value: string | null) {
     if (busy || value === null) return;
@@ -141,9 +149,7 @@ function SettingInput({
           value={draft ?? saved}
           readOnly={busy}
           aria-invalid={!!error}
-          aria-describedby={
-            keyStatus === "unreadable" ? "key-recovery" : undefined
-          }
+          aria-describedby={hint ? `${field}-hint` : undefined}
           onChange={(event) => {
             setDraft(event.target.value);
             setError("");
@@ -157,10 +163,13 @@ function SettingInput({
           }}
         />
       </label>
-      {keyStatus === "unreadable" && (
-        <p id="key-recovery" role="status">
-          {t("无法解密已保存的密钥，请重新输入。")}
-        </p>
+      {hint && (
+        <small
+          id={`${field}-hint`}
+          role={keyStatus === "unreadable" ? "status" : undefined}
+        >
+          {hint}
+        </small>
       )}
       {hasKey && draft === null && (
         <button

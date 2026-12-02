@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calendarLabel, setLanguage, t } from "../src/i18n.ts";
+import {
+  calendarLabel,
+  setLanguage,
+  t,
+  translateEndpointError,
+} from "../src/i18n.ts";
 import { testInEdge } from "./edge-fixture.mjs";
 
 test("local language packs interpolate values once and fall back to Simplified Chinese", () => {
@@ -21,6 +26,24 @@ test("local language packs interpolate values once and fall back to Simplified C
   setLanguage("zh-CN");
   assert.equal(calendarLabel(sunday, "weekday"), "星期日");
   assert.equal(t("删除“{title}”", { title: "正文" }), "删除“正文”");
+});
+
+test("endpoint and discovery diagnostics retain their HTTP status in English and Chinese", () => {
+  const missing = "模型端点或模型不存在，请检查地址和模型名称（HTTP 404）";
+  const discovery =
+    "获取模型列表失败，请填写模型名称。模型端点拒绝认证，请检查 API key 和模型权限（HTTP 401）";
+  setLanguage("en");
+  assert.equal(
+    translateEndpointError(missing),
+    "Endpoint or model not found. Check the URL and model name. (HTTP 404)",
+  );
+  assert.equal(
+    translateEndpointError(discovery),
+    "Could not retrieve the model list. Enter a model name. Authentication failed. Check your API key and model permissions. (HTTP 401)",
+  );
+  setLanguage("zh-CN");
+  assert.equal(translateEndpointError(missing), missing);
+  assert.equal(translateEndpointError(discovery), discovery);
 });
 
 async function changeEditorLanguage() {
