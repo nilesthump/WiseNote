@@ -147,7 +147,10 @@ export function ReportActions({
         >
           <DewButton
             className="period-dew"
-            aria-label={`${periodStart} ${t(name)}`}
+            aria-label={t("{period} {report}", {
+              period: periodStart,
+              report: t(name),
+            })}
             aria-expanded={expanded}
             aria-controls={expanded ? id : undefined}
             title={running ? t("生成中") : undefined}

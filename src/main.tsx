@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { AppInfo, Preferences } from "./models";
-import { setLanguage } from "./i18n";
+import { setLanguage, t } from "./i18n";
 import { savePreference, usePreferences } from "./preferences";
 import { Settings, SettingsSidebar, type SettingsTab } from "./Settings";
 import { Calendar, MonthPicker, openMonthPicker } from "./Calendar";
@@ -122,7 +122,7 @@ function AppContents({
       .catch((cause) => setFeedback(errorMessage(cause)));
     if (view) return;
     return onJournalChange(({ entryDate, message }) => {
-      const text = `${entryDate} · ${message}`;
+      const text = t("{date} · {message}", { date: entryDate, message });
       showBubble(text).catch(() => setFeedback(text));
     });
   }, [desktop]);

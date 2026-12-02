@@ -36,7 +36,10 @@ export function DayStatus({ country, day }: { country: string; day: string }) {
       </p>
       {record?.dayKind === "unknown" && record.overrideStatus === "default" && (
         <p role="status">
-          {day} · {t("日期分类未知，可手工标记。")}
+          {t("{date} · {message}", {
+            date: day,
+            message: t("日期分类未知，可手工标记。"),
+          })}
         </p>
       )}
       {record && (

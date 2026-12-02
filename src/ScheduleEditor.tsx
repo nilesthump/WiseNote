@@ -77,7 +77,12 @@ function ScheduleForm({
     try {
       await getCurrentWindow().close();
     } catch (cause) {
-      setFeedback(t("日程已保存，请关闭窗口。") + " " + errorMessage(cause));
+      setFeedback(
+        t("{message} {error}", {
+          message: t("日程已保存，请关闭窗口。"),
+          error: errorMessage(cause),
+        }),
+      );
     }
   }
 

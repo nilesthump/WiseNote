@@ -43,6 +43,9 @@ export const english: Readonly<Record<string, string>> = {
   确认: "Confirm",
   生成中: "Generating",
   "{period}{report}生成中": "Generating {report} for {period}",
+  "{period} {report}": "{period} {report}",
+  "{page} · {date}": "{page} · {date}",
+  "{date} · {message}": "{date} · {message}",
   "新{report}已生成，刷新以更新": "A new {report} is ready. Refresh to update.",
   "标记日期 {date}": "Set day status for {date}",
   "取数截止 {date} · 第 {revision} 版": "Through {date} · Revision {revision}",
@@ -54,6 +57,13 @@ export const english: Readonly<Record<string, string>> = {
   该周期尚无已生成的报告: "There is no saved report for this period.",
   该周期没有可用于生成报告的素材:
     "There are no eligible sources for this period.",
+  "{country} 以下日期缺少日历数据，请在日期详情标记工作日或假日：{dates}":
+    "Calendar data is missing for {country}. Mark these dates as workdays or holidays in Day details: {dates}",
+  周报须从周日开始: "A weekly report must start on Sunday.",
+  月报须从每月第一天开始:
+    "A monthly report must start on the first day of the month.",
+  无法识别报告类型: "Unknown report type.",
+  无法初始化模型连接: "Could not initialize the model connection.",
   所选报告周期尚未开始: "The selected report period has not started.",
   报告任务已中止: "Report generation was interrupted.",
   "模型未返回可用的 HTML 报告": "The model did not return readable HTML.",
@@ -106,6 +116,7 @@ export const english: Readonly<Record<string, string>> = {
   成功修改日程: "Event updated",
   成功新增日程: "Event created",
   "日程已保存，请关闭窗口。": "Event saved. Please close this window.",
+  "{message} {error}": "{message} {error}",
   成功恢复日程: "Event restored",
   成功取消日程: "Event cancelled",
   日程名称: "Event name",
@@ -141,6 +152,16 @@ export const english: Readonly<Record<string, string>> = {
   已结束: "Ended",
   正常: "Scheduled",
   "{operation}失败 · {error}": "{operation} failed · {error}",
+  "{source} · {detail}": "{source} · {detail}",
+  HTTP: "HTTP",
+  LLM: "LLM",
+  DPAPI: "DPAPI",
+  Windows: "Windows",
+  SQLite: "SQLite",
+  TOML: "TOML",
+  settings: "settings",
+  filesystem: "filesystem",
+  "language pack": "language pack",
   查询日志列表: "Search entries",
   读取日志: "Read entry",
   修改日志: "Update entry",
@@ -155,6 +176,7 @@ export const english: Readonly<Record<string, string>> = {
   "请选择有效日期（YYYY-MM-DD）": "Choose a valid date (YYYY-MM-DD)",
   所选记录已不存在: "The selected record no longer exists",
   无法识别已有数据库版本: "Unrecognized database version",
+  已有数据库缺少版本信息: "The existing database has no version information.",
 };
 
 let locale = "zh-CN";
@@ -207,6 +229,61 @@ export function translateEndpointError(message: string) {
   return isDiscovery
     ? t("获取模型列表失败，请填写模型名称。{detail}", { detail })
     : detail;
+}
+
+// IPC returns formatted diagnostics. Only match application-owned wording,
+// leaving paths, dates and details from the OS untouched during interpolation.
+const diagnosticPatterns = [
+  [
+    "{error}；清理迁移文件失败：{detail}",
+    /^(?<error>.+)；清理迁移文件失败：(?<detail>.+)$/su,
+  ],
+  [
+    "保存配置失败：{error}；恢复配置副本失败：{detail}",
+    /^保存配置失败：(?<error>.+)；恢复配置副本失败：(?<detail>.+)$/su,
+  ],
+  ["配置文件缺失：{path}", /^配置文件缺失：(?<path>.+)$/su],
+  [
+    "{path} 第 {line} 行：{detail}",
+    /^(?<path>.+) 第 (?<line>\d+) 行：(?<detail>.+)$/su,
+  ],
+  [
+    "{path}：迁移副本校验失败，版本 {version}，完整性 {integrity}",
+    /^(?<path>.+)：迁移副本校验失败，版本 (?<version>\d+)，完整性 (?<integrity>.+)$/su,
+  ],
+] as const;
+
+export function translateDiagnostic(source: string, message: string) {
+  if (source === "HTTP" || source === "LLM")
+    return translateEndpointError(message);
+  if (Object.hasOwn(messages, message)) return t(message);
+  if (source === "日历") {
+    const missing =
+      /^(\w+) 以下日期缺少日历数据，请在日期详情标记工作日或假日：(.+)$/u.exec(
+        message,
+      );
+    if (missing)
+      return t(
+        "{country} 以下日期缺少日历数据，请在日期详情标记工作日或假日：{dates}",
+        {
+          country: missing[1],
+          dates: missing[2],
+        },
+      );
+  }
+  if (source === "filesystem" || source === "TOML" || source === "SQLite") {
+    for (const [key, pattern] of diagnosticPatterns) {
+      const values = pattern.exec(message)?.groups;
+      if (values) return t(key, values);
+    }
+    const separator = message.lastIndexOf("：");
+    if (separator >= 0) {
+      const key = "{path}" + message.slice(separator);
+      if (Object.hasOwn(english, key))
+        return t(key, { path: message.slice(0, separator) });
+    }
+  }
+  return message;
 }
 
 export function calendarLabel(date: Date, style: keyof typeof formats) {
