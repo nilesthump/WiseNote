@@ -21,3 +21,5 @@
 | 显式删除 | 删除未选中项后，剩余一条且仍选中。删除选中项后，剩余一条且重启后仍未选，调用提示“请先选择或新增模型配置”。删除最后一项并重开库，列表为零行。 |
 
 本地通过 39 项前端测试、60 项 Rust 测试、模型生成一致性、格式检查、Clippy、生产构建、发布门禁测试及 Windows x64 NSIS 打包。Edge 覆盖新增、改名、切换、删除以及保存失败后保留草稿。安装升级用例在 GitHub 的独立 Windows 环境运行，核对从 26.12.0 覆盖升级、切换数据目录及修复后，旧免密项仍为唯一选中项。[迁移与中断测试](../../../src-tauri/src/model_settings/migration.rs) · [凭据测试](../../../src-tauri/src/model_settings/tests.rs) · [双端点与进程重启测试](../../../src-tauri/src/report_ipc_tests.rs) · [设置页测试](../../../scripts/model-settings.test.mjs) · [安装升级测试](../../../scripts/test-installed-app.ps1)
+
+首次远端验证中，TypeScript 把 `@types/react-dom/index.d.ts` 解析为 pnpm 存储目录中无扩展名的文件，报 TS6231。#13 的检查也出现过同一哈希路径。Windows 验证现使用 pnpm 的复制模式安装锁定依赖，以保留类型声明文件的路径。[首次失败日志](https://github.com/nilesthump/WiseNote/actions/runs/46828984134/attempts/1) · [#13 的同类失败](https://github.com/nilesthump/WiseNote/actions/runs/46824245198)

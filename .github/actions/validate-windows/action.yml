@@ -17,7 +17,8 @@ runs:
         $tools >> $env:GITHUB_PATH
     - name: Install locked frontend dependencies
       shell: pwsh
-      run: pnpm install --frozen-lockfile
+      # Windows realpath can resolve a hard-linked .d.ts to its extensionless store file.
+      run: pnpm install --frozen-lockfile --package-import-method=copy
     - name: Activate pinned Rust toolchain
       shell: pwsh
       run: rustup show active-toolchain
