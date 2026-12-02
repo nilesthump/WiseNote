@@ -10,10 +10,18 @@ export const preferencesEnglish: Record<string, string> = {
   "语言包已导入，可在界面语言中选择。":
     "Language pack installed. Select it under Interface language.",
   模型名称: "Model name",
+  模型配置: "Model profiles",
+  "配置名称（可选）": "Profile name (optional)",
+  "API key（可选）": "API key (optional)",
+  留空以自动发现模型: "Leave blank for model discovery",
+  新增配置: "Add profile",
+  编辑配置: "Edit profile",
+  删除配置: "Delete profile",
+  保存配置: "Save profile",
+  请先选择或新增模型配置: "Select or add a model profile first.",
+  "无法读取已保存的密钥，请新增替代配置":
+    "The saved key cannot be read. Add a replacement profile.",
   "正在读取模型设置…": "Loading model settings…",
-  "无法解密已保存的密钥，请重新输入。":
-    "The saved API key could not be decrypted. Enter a new key.",
-  清除已保存的密钥: "Clear saved key",
   模型设置格式无效: "Invalid model settings.",
   "无法读取已保存的密钥，请重新填写":
     "The saved key could not be read. Enter it again.",

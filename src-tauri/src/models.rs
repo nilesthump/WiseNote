@@ -4,21 +4,46 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ModelSettings {
+pub struct ModelProfile {
     pub base_url: String,
+
+    pub display_name: String,
+
+    pub id: i64,
 
     /// missing、ready 或 unreadable
     pub key_status: String,
 
     pub model: String,
+
+    pub name: String,
+
+    pub selected: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ModelSettingUpdate {
-    /// baseUrl、model 或 apiKey
-    pub field: String,
+#[serde(rename_all = "camelCase")]
+pub struct NewModelProfile {
+    /// 免密时留空
+    pub api_key: String,
 
-    pub value: String,
+    pub base_url: String,
+
+    pub model: String,
+
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelProfileUpdate {
+    pub base_url: String,
+
+    pub id: i64,
+
+    pub model: String,
+
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

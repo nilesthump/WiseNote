@@ -206,12 +206,33 @@ dialog::backdrop {
   padding: 0.65rem;
   max-width: 100%;
 }
-.model-setting {
+.model-profile {
   display: grid;
   gap: 0.45rem;
+  min-width: 0;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #d7e4dc;
+  overflow-wrap: anywhere;
 }
-.model-setting button {
+.model-profile label {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.model-profile input {
+  width: auto;
+  accent-color: #326c5d;
+}
+.model-profile small:empty {
+  display: none;
+}
+.preferences-page fieldset > button {
   justify-self: start;
+}
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 .directory-setting {
   display: grid;

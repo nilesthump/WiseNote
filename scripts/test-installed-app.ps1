@@ -122,6 +122,12 @@ base_url = "https://example.test/v1"
     Assert-InstalledVersion $chosen $config.version
     if ((Get-FileHash -LiteralPath $settings).Hash -ne $legacyHash) { throw 'Upgrade lost legacy settings' }
     Test-InstalledJournal $app $day
+    foreach ($path in @($settings, "$chosen/settings.recovery.toml")) {
+        $cleaned = [IO.File]::ReadAllText($path)
+        if ($cleaned.Contains('base_url') -or -not $cleaned.Contains('Langue')) {
+            throw "First launch did not migrate the model and preserve the language pack in $path"
+        }
+    }
     Set-InstalledDataDirectory $app $destination
     Test-InstalledJournal $app $day -Create -Title 'Migrated journal'
     Test-FixtureStore source $dataDir

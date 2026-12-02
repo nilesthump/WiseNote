@@ -22,15 +22,17 @@ async fn make_report<R: Runtime>(
     start: NaiveDate,
 ) -> Result<i64, StorageError> {
     let file = app.state::<SettingsFile>();
-    let prefs = get_preferences(file.clone())?;
+    let prefs = get_preferences(file)?;
     let db = app.state::<Database>();
-    let mut materials =
-        db.with_store(|store| store.report_materials(&key, start, &prefs, SystemTime::now()))?;
+    let (mut materials, config) = db.with_store(|store| {
+        let materials = store.report_materials(&key, start, &prefs, SystemTime::now())?;
+        Ok((materials, store.model_config()?))
+    })?;
     let html = app
         .state::<LlmTransport>()
         .completion(
             key.period(),
-            file.model_config()?,
+            config,
             prefs.language,
             std::mem::take(&mut materials.material),
         )

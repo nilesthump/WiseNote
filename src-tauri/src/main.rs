@@ -67,8 +67,11 @@ fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> 
         get_data_directory,
         set_data_directory,
         folder_picker::pick_data_directory,
-        model_settings::get_model_settings,
-        model_settings::set_model_setting,
+        model_settings::list_model_profiles,
+        model_settings::create_model_profile,
+        model_settings::update_model_profile,
+        model_settings::select_model_profile,
+        model_settings::delete_model_profile,
         llm_commands::request_model_html,
         report_commands::generate_report,
         report_commands::get_report,
@@ -161,9 +164,8 @@ mod tests {
     #[test]
     fn model_commands_use_the_saved_configuration_and_reject_empty_material() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("settings.toml"), "").unwrap();
         let app = commands(mock_builder())
-            .manage(preferences::SettingsFile(dir.path().into()))
+            .manage(Database::new(dir.path().into()))
             .manage(llm::LlmTransport::new())
             .build(mock_context(noop_assets()))
             .unwrap();
@@ -182,16 +184,18 @@ mod tests {
             "settings"
         );
         call(
-            "set_model_setting",
-            r#"{"request":{"field":"baseUrl","value":"https://example.test/v1/"}}"#,
+            "create_model_profile",
+            r#"{"request":{"name":"","baseUrl":"https://example.test/v1/","model":"","apiKey":""}}"#,
         )
         .unwrap();
-        let settings: models::ModelSettings = call("get_model_settings", "{}")
+        let profiles: Vec<models::ModelProfile> = call("list_model_profiles", "{}")
             .unwrap()
             .deserialize()
             .unwrap();
-        assert_eq!(settings.base_url, "https://example.test/v1");
-        assert_eq!(settings.key_status, "missing");
+        assert_eq!(profiles.len(), 1);
+        assert_eq!(profiles[0].base_url, "https://example.test/v1");
+        assert_eq!(profiles[0].key_status, "missing");
+        assert!(!profiles[0].selected);
     }
 
     #[test]

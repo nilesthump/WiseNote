@@ -1,20 +1,33 @@
 // Generated from openapi.yaml. Run pnpm models after editing the contract.
 
-export interface ModelSettings {
+export interface ModelProfile {
   baseUrl: string;
+  displayName: string;
+  id: number;
   /**
    * missing、ready 或 unreadable
    */
   keyStatus: string;
   model: string;
+  name: string;
+  selected: boolean;
 }
 
-export interface ModelSettingUpdate {
+export interface NewModelProfile {
   /**
-   * baseUrl、model 或 apiKey
+   * 免密时留空
    */
-  field: string;
-  value: string;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  name: string;
+}
+
+export interface ModelProfileUpdate {
+  baseUrl: string;
+  id: number;
+  model: string;
+  name: string;
 }
 
 export interface ModelRequest {

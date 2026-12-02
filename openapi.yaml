@@ -258,19 +258,24 @@ paths:
                 }
         default:
           $ref: "#/components/responses/Error"
-  /get_model_settings:
+  /list_model_profiles:
     get:
-      operationId: get_model_settings
-      description: 读取模型连接设置及当前用户的密钥可用状态
+      operationId: list_model_profiles
+      description: 返回配置摘要、密钥可用状态及当前选择。
       responses:
         "200":
-          $ref: "#/components/responses/ModelSettingsResult"
+          description: 模型配置列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ModelProfile" }
         default:
           $ref: "#/components/responses/Error"
-  /set_model_setting:
+  /create_model_profile:
     post:
-      operationId: set_model_setting
-      description: 更新单个已编辑字段，空密钥表示显式删除
+      operationId: create_model_profile
+      description: 新增一组配置，可选用免密端点。
       requestBody:
         required: true
         content:
@@ -279,12 +284,49 @@ paths:
               type: object
               required: [request]
               properties:
-                request: { $ref: "#/components/schemas/ModelSettingUpdate" }
-      responses:
+                request: { $ref: "#/components/schemas/NewModelProfile" }
+      responses: &profileResult
         "200":
-          $ref: "#/components/responses/ModelSettingsResult"
+          description: 已提交
+          content:
+            application/json:
+              schema: { type: "null" }
         default:
           $ref: "#/components/responses/Error"
+  /update_model_profile:
+    post:
+      operationId: update_model_profile
+      description: 按 ID 更新名称、地址和模型。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/ModelProfileUpdate" }
+      responses: *profileResult
+  /select_model_profile:
+    post:
+      operationId: select_model_profile
+      description: 将指定配置设为当前选择。
+      requestBody: &profileIdBody
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: integer, format: int64 }
+      responses: *profileResult
+  /delete_model_profile:
+    post:
+      operationId: delete_model_profile
+      description: 按 ID 删除配置。删除当前项后清空选择。
+      requestBody: *profileIdBody
+      responses: *profileResult
   /request_model_html:
     post:
       operationId: request_model_html
@@ -514,11 +556,6 @@ paths:
           $ref: "#/components/responses/Error"
 components:
   responses:
-    ModelSettingsResult:
-      description: 模型服务地址、模型名和密钥状态
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/ModelSettings" }
     Entry:
       description: 已保存的日志
       content:
@@ -532,21 +569,36 @@ components:
           schema:
             $ref: "#/components/schemas/StorageError"
   schemas:
-    ModelSettings:
+    ModelProfile:
       type: object
       additionalProperties: false
-      required: [baseUrl, model, keyStatus]
+      required: [id, name, displayName, baseUrl, model, keyStatus, selected]
       properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        displayName: { type: string }
         baseUrl: { type: string }
         model: { type: string }
         keyStatus: { type: string, description: "missing、ready 或 unreadable" }
-    ModelSettingUpdate:
+        selected: { type: boolean }
+    NewModelProfile:
       type: object
       additionalProperties: false
-      required: [field, value]
+      required: [name, baseUrl, model, apiKey]
       properties:
-        field: { type: string, description: "baseUrl、model 或 apiKey" }
-        value: { type: string, writeOnly: true }
+        name: { type: string }
+        baseUrl: { type: string }
+        model: { type: string }
+        apiKey: { type: string, writeOnly: true, description: 免密时留空 }
+    ModelProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [id, name, baseUrl, model]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        baseUrl: { type: string }
+        model: { type: string }
     ModelRequest:
       type: object
       additionalProperties: false

@@ -92,7 +92,6 @@ impl SettingsFile {
 
     pub(crate) fn configured_directory(doc: &toml::Table) -> Result<Option<PathBuf>, StorageError> {
         Self::general(doc)?;
-        crate::model_settings::validate_section(doc)?;
         doc.get("data_directory")
             .map(|value| {
                 value

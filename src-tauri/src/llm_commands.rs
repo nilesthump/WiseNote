@@ -1,7 +1,6 @@
-use crate::database::{business_date, error};
+use crate::database::{Database, business_date, error};
 use crate::llm::LlmTransport;
 use crate::models::{ModelRequest, StorageError};
-use crate::preferences::SettingsFile;
 use chrono::{Datelike, NaiveDate, Weekday};
 use tauri::State;
 
@@ -20,7 +19,7 @@ pub(crate) fn check_period(kind: &str, start: &str) -> Result<NaiveDate, Storage
 #[tauri::command]
 pub(crate) async fn request_model_html(
     transport: State<'_, LlmTransport>,
-    file: State<'_, SettingsFile>,
+    db: State<'_, Database>,
     request: ModelRequest,
 ) -> Result<String, StorageError> {
     check_period(&request.kind, &request.period_start)?;
@@ -30,7 +29,7 @@ pub(crate) async fn request_model_html(
     transport
         .generate(
             (request.kind, request.period_start),
-            file.model_config()?,
+            db.with_store(|store| store.model_config())?,
             request.language,
             request.material,
         )
