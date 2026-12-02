@@ -17,7 +17,7 @@
 
 使用 26.12.1 Windows x64 NSIS 安装包，在独立的测试产品名、应用标识和数据目录下启动 WebView2 设置窗口。
 
-1. 复制完整模板，将语言标识和名称设为 `fr-CA`、`Français (Canada)`，把“当前目录：{path}”的译文改成 `Dossier actuel : {path}`。通过常规页的文件输入控件导入副本，选中该语言，在目录输入框临时添一个字符。下方显示 `Dossier actuel : H:\WiseNote\src-tauri\target\qa-16-language-7d8b\data`，对应仍在使用的数据目录。
+1. 复制完整模板，将语言标识和名称改为 `fr-BE`、`Français (Belgique)`，把“当前目录：{path}”的译文改成 `Dossier actuel : {path}`。通过常规页的文件输入控件导入副本并选中该语言，核对选中值及应用语言均为 `fr-BE`。在目录输入框临时添一个字符，下方显示 `Dossier actuel : H:\WiseNote\src-tauri\target\language-be-qa\data`，对应仍在使用的数据目录。
 2. 原样导入最小示例 `fr.json`，再在选择器选中 `Français`。选择器的可见标签和无障碍名称均为 `Langue`，同页标题和侧栏仍显示“常规”。
 
 ![安装后的设置窗口同时显示 Langue、Français 和常规](language-fr.png)
