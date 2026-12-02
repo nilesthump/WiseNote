@@ -1,62 +1,59 @@
-interface WorkArea {
-  position: { x: number; y: number };
-  size: { width: number; height: number };
+import { desktopMotionRate } from "./desktopMotion.ts";
+
+export interface BubbleMonitor {
+  scaleFactor: number;
+  workArea: {
+    position: { x: number; y: number };
+    size: { width: number; height: number };
+  };
 }
 
-export function availableBubbleSlot(labels: string[]) {
-  const occupied = new Set(
-    labels
-      .map((label) => /^bubble-(\d+)-/.exec(label))
-      .filter((match) => match !== null)
-      .map((match) => Number(match[1])),
-  );
-  let slot = 0;
-  while (occupied.has(slot)) slot++;
-  return slot;
-}
-
-/** Native positions use physical pixels, including the work area's desktop offset. */
-export function bubbleFrame(area: WorkArea, scale: number, slot: number) {
-  const width = Math.min(area.size.width, Math.round(252 * scale));
-  const height = Math.min(area.size.height, Math.round(76 * scale));
-  const gap = Math.round(12 * scale);
-  const columns = Math.max(1, Math.floor(area.size.width / (width + gap)));
-  const right =
-    area.size.width - width - gap - (slot % columns) * (width + gap);
-  const bottom =
-    area.size.height -
-    height -
-    gap -
-    Math.floor(slot / columns) * (height + gap);
+/** Sample each axis in physical pixels, including both ends of the usable range. */
+export function bubbleFrame(
+  { workArea: { position, size }, scaleFactor }: BubbleMonitor,
+  random = Math.random,
+) {
+  const width = Math.min(size.width, Math.round(252 * scaleFactor));
+  const height = Math.min(size.height, Math.round(76 * scaleFactor));
   return {
-    x: area.position.x + Math.max(0, right),
-    start: area.position.y + Math.max(0, bottom),
-    top: area.position.y,
+    x: position.x + Math.floor(random() * (size.width - width + 1)),
+    start: position.y + Math.floor(random() * (size.height - height + 1)),
+    top: position.y,
     width,
     height,
   };
 }
 
+export const bubbleFlightMs = Math.round(9000 / desktopMotionRate);
+
 export function bubbleHeightAt(start: number, top: number, elapsedMs: number) {
-  const progress = Math.min(1, elapsedMs / 9000);
+  const progress = Math.min(1, elapsedMs / bubbleFlightMs);
   return Math.round(start + (top - start) * progress);
 }
 
-/** Either finishing a task or navigating away dismisses its notification once. */
+/** Task completion, departure and a click in the child all close via the owner. */
 export function bindTaskBubble(
   task: AbortSignal,
   page: EventTarget,
+  channel: BroadcastChannel,
   dismiss: () => void,
 ) {
-  const done = () => {
+  const unbind = () => {
     page.removeEventListener("pagehide", done);
     task.removeEventListener("abort", done);
+    channel.removeEventListener("message", done);
+    channel.close();
+  };
+  const done = () => {
+    unbind();
     dismiss();
   };
   if (task.aborted) {
     done();
-    return;
+  } else {
+    page.addEventListener("pagehide", done);
+    task.addEventListener("abort", done);
+    channel.addEventListener("message", done);
   }
-  task.addEventListener("abort", done);
-  page.addEventListener("pagehide", done);
+  return unbind;
 }

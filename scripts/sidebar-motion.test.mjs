@@ -7,11 +7,13 @@ async function checkSidebar(reducedMotion) {
   window.isTauri = true;
   const motion = "(prefers-reduced-motion: reduce)";
   const opened = [];
+  let openedAt;
   let openedDuringBurst = false;
   mockIPC(
     (cmd, args) => {
       if (cmd === "plugin:webview|create_webview_window") {
         opened.push(args.options.url);
+        openedAt = performance.now();
         openedDuringBurst ||= !!document.querySelector(".dew-burst-overlay");
       }
       if (cmd === "get_app_info") return { name: "WiseNote", version: "test" };
@@ -40,6 +42,8 @@ async function checkSidebar(reducedMotion) {
   }
   if (reducedMotion) {
     settings.click();
+    if (document.querySelector(".dew-burst-overlay"))
+      throw Error("Reduced motion still created a burst");
     await delay(30);
     if (opened.length !== 1 || !opened[0].includes("view=settings"))
       throw Error("Settings did not open promptly with reduced motion");
@@ -117,7 +121,13 @@ async function checkSidebar(reducedMotion) {
   for (let index = 0; index < 3; index++) await checkPush(index);
   if (document.hidden)
     throw Error("Headless test page is hidden before activation");
-  middle.click();
+  const contact = middle.getBoundingClientRect();
+  const clientX = Math.round(contact.left + contact.width * 0.22);
+  const clientY = Math.round(contact.top + contact.height * 0.34);
+  const clickedAt = performance.now();
+  middle.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, detail: 1, clientX, clientY }),
+  );
   middle.click();
   if (opened.length)
     issues.push("Navigation started before the burst was visible");
@@ -126,15 +136,52 @@ async function checkSidebar(reducedMotion) {
     !burst ||
     burst.getAttribute("aria-hidden") !== "true" ||
     burst.querySelectorAll(".dew-burst-drop").length < 2 ||
-    !burst.querySelector(".dew-burst-film")
+    !burst.querySelector(".dew-burst-shine") ||
+    burst.querySelectorAll(".dew-burst-film").length !== 2
   ) {
     issues.push("Missing decorative burst fragments");
   }
+  if (
+    burst
+      ?.getAnimations({ subtree: true })
+      .some((animation) => animation.playbackRate !== 0.65)
+  )
+    issues.push("A burst fragment is playing at the wrong rate");
+  function checkOrigin(x, y) {
+    const frame = document.querySelector(".dew-burst-frame");
+    if (!frame) throw Error("Missing burst at the activation point");
+    const shine = frame.querySelector(".dew-burst-shine");
+    const [originX, originY] = getComputedStyle(shine)
+      .transformOrigin.split(" ")
+      .map(parseFloat);
+    if (Math.abs(originX - x) > 1 || Math.abs(originY - y) > 1)
+      issues.push("Pressure highlight missed the activation point");
+    const drops = [...frame.querySelectorAll(".dew-burst-drop")];
+    if (
+      drops.some(
+        (drop) =>
+          Math.abs(drop.offsetLeft - x) > 1 || Math.abs(drop.offsetTop - y) > 1,
+      )
+    )
+      issues.push("Droplets missed the rupture point");
+  }
+  checkOrigin(clientX - contact.left, clientY - contact.top);
   for (let i = 0; i < 80 && !opened.length; i++) await delay(25);
   if (opened.length !== 1 || !opened[0].includes("view=schedules"))
     issues.push("Consecutive activations opened " + opened.length + " windows");
+  if (openedAt - clickedAt < 500 / 0.65 - 35)
+    issues.push("Navigation interrupted the slowed restoration");
   if (openedDuringBurst || document.querySelector(".dew-burst-overlay"))
     issues.push("Navigation did not wait for the burst to clear");
+  if (getComputedStyle(middle).opacity !== "1")
+    issues.push("Button did not regain its resting appearance");
+  settings.focus();
+  settings.click(); // Native keyboard/assistive activation also produces detail 0.
+  const keyboardBounds = settings.getBoundingClientRect();
+  checkOrigin(keyboardBounds.width / 2, keyboardBounds.height / 2);
+  for (let i = 0; i < 80 && opened.length < 2; i++) await delay(25);
+  if (opened.length !== 2 || !opened[1].includes("view=settings"))
+    issues.push("Keyboard activation did not open settings once");
   if (issues.length) throw Error(issues.join(" / "));
 }
 

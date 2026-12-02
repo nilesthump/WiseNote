@@ -35,12 +35,17 @@ function Invoke-AppButton($window, $name) {
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+function Select-SettingsTab($settings, $name) {
+    $button = Find-FormControl $settings ([Windows.Automation.ControlType]::Button) $name
+    $button.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+}
+
 function Get-FieldPattern($editor, $name) {
     $field = Find-FormControl $editor ([Windows.Automation.ControlType]::Edit) $name
     $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
 }
 
-function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Title = 'SHIP journal') {
+function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Title = 'SHIP journal', [switch]$CheckBubble) {
     $body = 'Data retained across upgrade.'
     $process = Start-Process -FilePath $executable -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
     try {
@@ -53,6 +58,18 @@ function Test-InstalledJournal($executable, $day, [switch]$Create, [string]$Titl
             (Get-FieldPattern $editor '日志标题').SetValue($title)
             (Get-FieldPattern $editor '正文（可选）').SetValue($body)
             Invoke-AppButton $editor '提交日志'
+            if ($CheckBubble) {
+                $bubble = Find-AppWindow $process '智记提示'
+                $notice = Find-FormControl $bubble ([Windows.Automation.ControlType]::Button) "$day · 成功新增日志"
+                Write-Host "Visible journal notification at $($notice.Current.BoundingRectangle)"
+                $handle = [Windows.Automation.PropertyCondition]::new(
+                    [Windows.Automation.AutomationElement]::NativeWindowHandleProperty, $bubble.Current.NativeWindowHandle)
+                $notice.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $null = Wait-ForControl 'journal notification to close' {
+                    -not [Windows.Automation.AutomationElement]::RootElement.FindFirst(
+                        [Windows.Automation.TreeScope]::Children, $handle)
+                }
+            }
         }
         Invoke-AppButton $detail $title
         $reader = Find-AppWindow $process "日志详情 · $day"
@@ -102,6 +119,11 @@ function Set-InstalledDataDirectory($executable, $directory) {
         $main = Find-AppWindow $process '智记 · WiseNote'
         Invoke-AppButton $main '设置'
         $settings = Find-AppWindow $process '设置'
+        $null = Get-FieldPattern $settings '数据目录'
+        Select-SettingsTab $settings 'API-KEY'
+        $null = Find-FormControl $settings ([Windows.Automation.ControlType]::Button) '新增配置'
+        $null = Find-FormControl $settings ([Windows.Automation.ControlType]::Button) '最小化'
+        Select-SettingsTab $settings '常规'
         (Get-FieldPattern $settings '数据目录').SetValue($directory)
         Invoke-AppButton $settings '应用目录'
         $null = Wait-ForControl 'the migrated database' { Test-Path -LiteralPath "$directory/wisenote.sqlite3" -PathType Leaf }

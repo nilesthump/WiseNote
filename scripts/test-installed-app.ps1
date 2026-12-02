@@ -129,7 +129,7 @@ base_url = "https://example.test/v1"
         }
     }
     Set-InstalledDataDirectory $app $destination
-    Test-InstalledJournal $app $day -Create -Title 'Migrated journal'
+    Test-InstalledJournal $app $day -Create -Title 'Migrated journal' -CheckBubble
     Test-FixtureStore source $dataDir
     Test-FixtureStore target $destination
     $migratedHash = (Get-FileHash -LiteralPath $settings).Hash

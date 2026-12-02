@@ -1,6 +1,7 @@
+import { desktopMotionRate } from "./desktopMotion";
 import "./dew-burst.css";
 
-const duration = 390;
+const duration = 500;
 
 function decorate(parent: HTMLElement, name: string) {
   const piece = parent.ownerDocument.createElement("span");
@@ -11,6 +12,7 @@ function decorate(parent: HTMLElement, name: string) {
 
 export async function playDewBurst(
   button: HTMLButtonElement,
+  contact: { x: number; y: number } | null,
   signal: AbortSignal,
 ) {
   const doc = button.ownerDocument;
@@ -20,6 +22,12 @@ export async function playDewBurst(
   if (motion.matches || doc.hidden) return;
 
   const rect = button.getBoundingClientRect();
+  const x = contact
+    ? Math.min(rect.width, Math.max(0, contact.x - rect.left))
+    : rect.width / 2;
+  const y = contact
+    ? Math.min(rect.height, Math.max(0, contact.y - rect.top))
+    : rect.height / 2;
   const overlay = decorate(doc.body, "dew-burst-overlay");
   overlay.setAttribute("aria-hidden", "true");
   const frame = decorate(overlay, "dew-burst-frame");
@@ -30,6 +38,9 @@ export async function playDewBurst(
     height: rect.height + "px",
     borderRadius: win.getComputedStyle(button).borderRadius,
   });
+  frame.style.setProperty("--contact-x", x + "px");
+  frame.style.setProperty("--contact-y", y + "px");
+
   const animations: Animation[] = [];
   const play = (
     target: HTMLElement,
@@ -37,6 +48,7 @@ export async function playDewBurst(
     options: KeyframeAnimationOptions,
   ) => {
     const animation = target.animate(frames, options);
+    animation.playbackRate = desktopMotionRate;
     animations.push(animation);
     return animation;
   };
@@ -44,67 +56,88 @@ export async function playDewBurst(
   const stopped = new Promise<void>((resolve) => {
     stop = resolve;
   });
-  const deadline = win.setTimeout(stop, duration + 100);
+  const deadline = win.setTimeout(stop, duration / desktopMotionRate + 100);
   signal.addEventListener("abort", stop, { once: true });
   doc.addEventListener("visibilitychange", stop, { once: true });
   motion.addEventListener("change", stop, { once: true });
   try {
-    // Separate the four corners of the membrane along their diagonals.
-    for (const [x, y] of [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
+    const shine = decorate(frame, "dew-burst-shine");
+    play(
+      shine,
+      [
+        { transform: "scale(.55, 1)", opacity: 0 },
+        {
+          transform: "translateY(4px) scale(1.3, .58)",
+          opacity: 1,
+          offset: 0.55,
+        },
+        { transform: "translateY(7px) scale(1.45, .3)", opacity: 0 },
+      ],
+      { duration: 170, easing: "ease-out", fill: "both" },
+    );
+
+    // Both pieces share one crooked seam through the contact point.
+    const seam = "0 66%, var(--contact-x) var(--contact-y), 100% 34%";
+    for (const [shape, recoil] of [
+      [
+        `polygon(${seam}, 100% 0, 0 0)`,
+        "translate(-5px,-4px) rotate(-4deg) scale(.91,.73)",
+      ],
+      [
+        `polygon(${seam}, 100% 100%, 0 100%)`,
+        "translate(9px,12px) rotate(7deg) scale(.85,.64)",
+      ],
     ]) {
       const film = decorate(frame, "dew-burst-film");
-      film.style.clipPath = `inset(${y > 0 ? "50%" : 0} ${x < 0 ? "50%" : 0} ${y < 0 ? "50%" : 0} ${x > 0 ? "50%" : 0})`;
+      film.style.clipPath = shape;
       play(
         film,
         [
           { transform: "scale(1)", opacity: 0 },
-          { transform: "scale(1.05)", opacity: 1, offset: 0.18 },
-          {
-            transform: `translate(${x * 12}px,${y * 9}px) scale(1.04)`,
-            opacity: 0.8,
-            offset: 0.65,
-          },
-          {
-            transform: `translate(${x * 19}px,${y * 14}px) scale(1.02)`,
-            opacity: 0,
-          },
+          { transform: "scale(1.035,.9)", opacity: 1, offset: 0.36 },
+          { transform: recoil, opacity: 0 },
         ],
-        { duration: 245, easing: "ease-out", fill: "both" },
+        { duration: 290, easing: "ease-in-out", fill: "both" },
       );
     }
-    for (let i = 0; i < 10; i++) {
-      const angle = ((i + 0.5) * Math.PI) / 5;
-      const x = Math.cos(angle),
-        y = Math.sin(angle);
+
+    // Initial lateral recoil gives way to gravity. Larger beads fall farther.
+    for (const [drift, fall, size, delay] of [
+      [-22, 26, 5, 112],
+      [12, 37, 8, 128],
+      [26, 22, 4, 145],
+      [-7, 42, 7, 152],
+      [4, 25, 3, 168],
+    ]) {
       const drop = decorate(frame, "dew-burst-drop");
-      drop.style.left = 50 + x * 45 + "%";
-      drop.style.top = 50 + y * 43 + "%";
-      const reach = i % 2 ? 20 : 29;
+      drop.style.width = size + "px";
+      drop.style.height = size + "px";
       play(
         drop,
         [
-          { transform: "scale(.35)", opacity: 0 },
-          { opacity: 1, offset: 0.18 },
+          { transform: "scale(.38)", opacity: 0 },
           {
-            transform: `translate(${reach * x}px,${reach * y + 5}px) scale(.5)`,
+            transform: `translate(${drift * 0.55}px,2px) scale(1)`,
+            opacity: 1,
+            offset: 0.28,
+            easing: "ease-in",
+          },
+          {
+            transform: `translate(${drift}px,${fall}px) scale(.7,1.05)`,
             opacity: 0,
           },
         ],
-        { delay: 45, duration: 245, easing: "ease-out", fill: "both" },
+        { delay, duration: 235, fill: "both" },
       );
     }
     const surface = play(
       button,
       [
-        { scale: "1", opacity: 1 },
-        { scale: "1.05", opacity: 1, offset: 0.13 },
-        { scale: "1.07", opacity: 0, offset: 0.26 },
-        { scale: ".88", opacity: 0, offset: 0.47 },
-        { scale: "1", opacity: 1 },
+        { opacity: 1 },
+        { opacity: 0.7, offset: 0.21 },
+        { opacity: 0, offset: 0.32 },
+        { opacity: 0, offset: 0.63 },
+        { opacity: 1 },
       ],
       { duration, easing: "ease-in-out" },
     );
