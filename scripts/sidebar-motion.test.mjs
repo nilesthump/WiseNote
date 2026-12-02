@@ -7,11 +7,13 @@ async function checkSidebar(reducedMotion) {
   window.isTauri = true;
   const motion = "(prefers-reduced-motion: reduce)";
   const opened = [];
+  let openedAt;
   let openedDuringBurst = false;
   mockIPC(
     (cmd, args) => {
       if (cmd === "plugin:webview|create_webview_window") {
         opened.push(args.options.url);
+        openedAt = performance.now();
         openedDuringBurst ||= !!document.querySelector(".dew-burst-overlay");
       }
       if (cmd === "get_app_info") return { name: "WiseNote", version: "test" };
@@ -122,6 +124,7 @@ async function checkSidebar(reducedMotion) {
   const contact = middle.getBoundingClientRect();
   const clientX = Math.round(contact.left + contact.width * 0.22);
   const clientY = Math.round(contact.top + contact.height * 0.34);
+  const clickedAt = performance.now();
   middle.dispatchEvent(
     new MouseEvent("click", { bubbles: true, detail: 1, clientX, clientY }),
   );
@@ -138,6 +141,12 @@ async function checkSidebar(reducedMotion) {
   ) {
     issues.push("Missing decorative burst fragments");
   }
+  if (
+    burst
+      ?.getAnimations({ subtree: true })
+      .some((animation) => animation.playbackRate !== 0.65)
+  )
+    issues.push("A burst fragment is playing at the wrong rate");
   function checkOrigin(x, y) {
     const frame = document.querySelector(".dew-burst-frame");
     if (!frame) throw Error("Missing burst at the activation point");
@@ -160,6 +169,8 @@ async function checkSidebar(reducedMotion) {
   for (let i = 0; i < 80 && !opened.length; i++) await delay(25);
   if (opened.length !== 1 || !opened[0].includes("view=schedules"))
     issues.push("Consecutive activations opened " + opened.length + " windows");
+  if (openedAt - clickedAt < 500 / 0.65 - 35)
+    issues.push("Navigation interrupted the slowed restoration");
   if (openedDuringBurst || document.querySelector(".dew-burst-overlay"))
     issues.push("Navigation did not wait for the burst to clear");
   if (getComputedStyle(middle).opacity !== "1")

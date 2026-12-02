@@ -1,3 +1,4 @@
+import { desktopMotionRate } from "./desktopMotion";
 import "./dew-burst.css";
 
 const duration = 500;
@@ -47,6 +48,7 @@ export async function playDewBurst(
     options: KeyframeAnimationOptions,
   ) => {
     const animation = target.animate(frames, options);
+    animation.playbackRate = desktopMotionRate;
     animations.push(animation);
     return animation;
   };
@@ -54,7 +56,7 @@ export async function playDewBurst(
   const stopped = new Promise<void>((resolve) => {
     stop = resolve;
   });
-  const deadline = win.setTimeout(stop, duration + 100);
+  const deadline = win.setTimeout(stop, duration / desktopMotionRate + 100);
   signal.addEventListener("abort", stop, { once: true });
   doc.addEventListener("visibilitychange", stop, { once: true });
   motion.addEventListener("change", stop, { once: true });
