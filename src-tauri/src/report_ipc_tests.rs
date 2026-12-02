@@ -26,6 +26,232 @@ fn invoke(
 }
 
 #[test]
+fn all_report_periods_keep_the_previous_revision_until_the_corrected_stream_finishes() {
+    let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("settings.toml"),
+        format!(
+            "[llm]\nbase_url='{}'\nmodel='configured'\n",
+            endpoint.url("")
+        ),
+    )
+    .unwrap();
+    let app = desktop(dir.path());
+    let writer = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let reader = tauri::WebviewWindowBuilder::new(&app, "report", Default::default())
+        .build()
+        .unwrap();
+    invoke(
+        &writer,
+        "create_journal_entry",
+        &json!({"request":{
+            "entryDate":"2024-05-15","title":"验收","body":"校验报告生成"
+        }}),
+    )
+    .unwrap();
+
+    let periods = [
+        ("day", "2024-05-15"),
+        ("week", "2024-05-12"),
+        ("month", "2024-05-01"),
+    ];
+    let server = tauri::async_runtime::spawn(async move {
+        for (kind, start) in periods {
+            endpoint.receive().await.report("<p>旧版</p>").await;
+            let key = json!({"key":{"kind":kind,"periodStart":start}});
+            let observer = reader.clone();
+            let check_running = move || {
+                let key = key.clone();
+                let observer = observer.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    assert_eq!(
+                        invoke(&observer, "get_report_status", &key).unwrap(),
+                        json!({"running":true,"revision":1})
+                    );
+                    assert_eq!(
+                        invoke(&observer, "get_report", &key).unwrap()["html"],
+                        "<p>旧版</p>"
+                    );
+                })
+            };
+            let first = endpoint.receive().await;
+            let initial = first.body["messages"].as_array().unwrap().clone();
+            let fence = "```html\n<p>候选</p>\n```";
+            first.report(fence).await;
+            let second = endpoint.receive().await;
+            check_running().await.unwrap();
+            let messages = second.body["messages"].as_array().unwrap().clone();
+            assert_eq!(&messages[..2], &initial);
+            assert_eq!(messages.len(), 4);
+            assert_eq!(messages[2], json!({"role":"assistant","content":fence}));
+            assert!(messages[3]["content"].as_str().unwrap().contains("围栏"));
+            let empty = "<article><!--空--></article>";
+            second.report(empty).await;
+            let third = endpoint.receive().await;
+            let final_messages = third.body["messages"].as_array().unwrap();
+            assert_eq!(&final_messages[..4], &messages);
+            assert_eq!(final_messages.len(), 6);
+            assert_eq!(
+                final_messages[4],
+                json!({"role":"assistant","content":empty})
+            );
+            assert!(
+                final_messages[5]["content"]
+                    .as_str()
+                    .unwrap()
+                    .contains("正文")
+            );
+            let expected = third.body.clone();
+            third.stream().await.content("<p>断流").await;
+            let retry = endpoint.receive().await;
+            assert_eq!(retry.body, expected);
+            let mut stream = retry.stream().await;
+            stream.content("<arti").await;
+            let event = "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"cle>完成</article>\"},\"finish_reason\":null}]}\n\n";
+            // Three HTTP chunks split this single event inside a field and the UTF-8 for 完.
+            let split = event.find('完').unwrap() + 1;
+            stream.chunk(&event.as_bytes()[..3]).await;
+            stream.chunk(&event.as_bytes()[3..split]).await;
+            stream.chunk(&event.as_bytes()[split..]).await;
+            check_running().await.unwrap();
+            stream.finish().await;
+            match kind {
+                "day" => {
+                    endpoint
+                        .receive()
+                        .await
+                        .stream()
+                        .await
+                        .chunk(b"data: invalid JSON\n\n")
+                        .await;
+                }
+                "week" => {
+                    endpoint.receive().await.stream().await.chunk(
+                        b"data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}\n\n"
+                    ).await;
+                }
+                _ => {
+                    for _ in 0..4 {
+                        endpoint
+                            .receive()
+                            .await
+                            .stream()
+                            .await
+                            .content("断流")
+                            .await;
+                    }
+                }
+            }
+        }
+    });
+    for (kind, start) in periods {
+        let key = json!({"key":{"kind":kind,"periodStart":start}});
+        assert_eq!(invoke(&writer, "generate_report", &key).unwrap(), 1);
+        assert_eq!(invoke(&writer, "generate_report", &key).unwrap(), 2);
+        let saved = invoke(&writer, "get_report", &key).unwrap();
+        assert_eq!(saved["html"], "<article>完成</article>");
+        assert_eq!(saved["revision"], 2);
+        let cause = invoke(&writer, "generate_report", &key).unwrap_err();
+        let expected = match kind {
+            "day" => "无效 SSE",
+            "week" => "截断",
+            _ => "网络异常，已自动重试 3 次",
+        };
+        assert!(cause["message"].as_str().unwrap().contains(expected));
+        assert_eq!(invoke(&writer, "get_report", &key).unwrap(), saved);
+    }
+    tauri::async_runtime::block_on(server).unwrap();
+}
+
+#[test]
+fn eight_periods_and_two_windows_commit_one_revision_per_period() {
+    let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("settings.toml"),
+        format!(
+            "[llm]\nbase_url='{}'\nmodel='configured'\n",
+            endpoint.url("")
+        ),
+    )
+    .unwrap();
+    let app = desktop(dir.path());
+    let main = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let other = tauri::WebviewWindowBuilder::new(&app, "other", Default::default())
+        .build()
+        .unwrap();
+    let keys: Vec<_> = [13, 14, 15, 16, 17, 20, 21, 22]
+        .into_iter()
+        .map(|day| {
+            let date = format!("2024-05-{day}");
+            invoke(
+                &main,
+                "create_journal_entry",
+                &json!({"request":{
+                    "entryDate":date,"title":"fixture","body":"completed"
+                }}),
+            )
+            .unwrap();
+            json!({"key":{"kind":"day","periodStart":date}})
+        })
+        .collect();
+    let start = |window: &tauri::WebviewWindow<MockRuntime>, key: &Value| {
+        let window = window.clone();
+        let key = key.clone();
+        tauri::async_runtime::spawn_blocking(move || invoke(&window, "generate_report", &key))
+    };
+    tauri::async_runtime::block_on(async {
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            let owner = start(&other, &keys[0]);
+            let first = endpoint.receive().await;
+            let duplicate = start(&main, &keys[0]);
+            let mut calls = Vec::new();
+            let mut tasks = Vec::new();
+            for key in &keys[1..7] {
+                tasks.push(start(&main, key));
+                calls.push(endpoint.receive().await);
+            }
+            other.close().unwrap();
+            tasks.push(start(&main, &keys[7]));
+            assert!(
+                tokio::time::timeout(std::time::Duration::from_millis(100), endpoint.receive())
+                    .await
+                    .is_err()
+            );
+            first.report("<article></article>").await;
+            let correction = endpoint.receive().await;
+            assert_eq!(
+                correction.body["messages"][2]["content"],
+                "<article></article>"
+            );
+            correction.report("<p>共享</p>").await;
+            assert_eq!(duplicate.await.unwrap().unwrap(), 1);
+            owner.await.unwrap().unwrap();
+            calls.push(endpoint.receive().await);
+            for call in calls {
+                call.report("<p>完成</p>").await;
+            }
+            for task in tasks {
+                assert_eq!(task.await.unwrap().unwrap(), 1);
+            }
+        })
+        .await
+        .unwrap();
+    });
+    for key in keys {
+        assert_eq!(
+            invoke(&main, "get_report_status", &key).unwrap(),
+            json!({"running":false,"revision":1})
+        );
+    }
+}
+
+#[test]
 fn saved_and_legacy_endpoint_addresses_route_explicit_and_discovered_models() {
     let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
     let dir = tempfile::tempdir().unwrap();
@@ -81,11 +307,7 @@ fn saved_and_legacy_endpoint_addresses_route_explicit_and_discovered_models() {
                         .starts_with(&format!("POST {prefix}/chat/completions "))
                 );
                 assert_eq!(post.body["model"], model);
-                post.respond(
-                    200,
-                    &json!({"choices":[{"finish_reason":"stop","message":{"content":"<p>Done</p>"}}]}),
-                )
-                .await;
+                post.report("<p>Done</p>").await;
             }
         }
     });
@@ -170,10 +392,11 @@ fn generate_and_move(dir: &Path) {
                 .await
                 .unwrap();
             }
-            let reply = json!({"choices":[{
-                "message":{"content":html},"finish_reason":"stop"
-            }]});
-            call.respond(status, &reply).await;
+            if status == 200 {
+                call.report(html).await;
+            } else {
+                call.respond(status, &json!({})).await;
+            }
         }
     });
     let key = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
@@ -324,11 +547,5 @@ async fn expect_profile_completion(endpoint: &TestEndpoint, prefix: &str, model:
     );
     assert!(post.has_bearer(key));
     assert_eq!(post.body["model"], model);
-    post.respond(
-        200,
-        &json!({"choices":[{
-            "finish_reason":"stop","message":{"content":"<p>Done</p>"}
-        }]}),
-    )
-    .await;
+    post.report("<p>Done</p>").await;
 }
