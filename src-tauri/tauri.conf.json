@@ -1,6 +1,6 @@
 {
   "productName": "WiseNote",
-  "version": "26.12.0",
+  "version": "26.12.1",
   "identifier": "app.wisenote.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -34,6 +34,7 @@
       },
       "nsis": {
         "installMode": "currentUser",
+        "installerHooks": "nsis/settings.nsh",
         "languages": ["SimpChinese", "English"],
         "installerIcon": "icons/icon.ico",
         "uninstallerIcon": "icons/icon.ico"

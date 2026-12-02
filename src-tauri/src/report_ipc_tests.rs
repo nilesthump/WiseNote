@@ -6,9 +6,14 @@ use std::path::Path;
 use tauri::test::{MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
 
 fn desktop(dir: &Path) -> tauri::App<MockRuntime> {
+    let file = preferences::SettingsFile(dir.into());
+    let database = Database::load(dir.into(), || {
+        preferences::SettingsFile::configured_directory(&file.document()?)
+    })
+    .unwrap();
     commands(mock_builder())
-        .manage(Database::new(dir.into()))
-        .manage(preferences::SettingsFile(dir.into()))
+        .manage(database)
+        .manage(file)
         .manage(llm::LlmTransport::new())
         .manage(report_commands::ReportJobs::default())
         .build(mock_context(noop_assets()))
@@ -26,9 +31,45 @@ fn invoke(
 
 #[test]
 fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
+    const WRITER: &str = "WISENOTE_TEST_REPORT_WRITER";
+    if std::env::var_os(WRITER).is_some() {
+        generate_and_move(&std::env::current_dir().unwrap());
+        return;
+    }
+    // A separate process exercises release of the real instance lock on exit.
     let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("settings.toml"), "").unwrap();
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", std::thread::current().name().unwrap()])
+        .env(WRITER, "1")
+        .current_dir(dir.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let old = rusqlite::Connection::open(dir.path().join("wisenote.sqlite3")).unwrap();
+    let revision = old
+        .query_row("SELECT revision FROM report", [], |r| r.get::<_, i64>(0))
+        .unwrap();
+    assert_eq!(revision, 1);
+    let reopened = desktop(dir.path());
+    let reader = tauri::WebviewWindowBuilder::new(&reopened, "page-report", Default::default())
+        .build()
+        .unwrap();
+    let key = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
+    let saved = invoke(&reader, "get_report", &key).unwrap();
+    assert_eq!(saved["revision"], 2);
+    assert_eq!(saved["html"], "<article>Revised report</article>");
+}
+
+fn generate_and_move(dir: &Path) {
     let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
     let url = endpoint.url();
+    let app = desktop(dir);
+    let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let target = dir.join("迁移 目标");
+    let settings_window = win.clone();
     let server = tauri::async_runtime::spawn(async move {
         for (status, html) in [
             (200, "<article>First draft</article>"),
@@ -39,6 +80,20 @@ fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
             let material = call.body["messages"][1]["content"].as_str().unwrap();
             assert!(material.contains("signed-off deliverable"));
             assert!(!material.contains("unrelated day"));
+            if html.contains("Revised") {
+                let window = settings_window.clone();
+                let path = target.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let selected =
+                        invoke(&window, "set_data_directory", &json!({"path": path})).unwrap();
+                    assert_eq!(
+                        invoke(&window, "get_data_directory", &json!({})).unwrap(),
+                        selected
+                    );
+                })
+                .await
+                .unwrap();
+            }
             let reply = json!({"choices":[{
                 "message":{"content":html},"finish_reason":"stop"
             }]});
@@ -46,10 +101,6 @@ fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
         }
     });
     let key = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
-    let app = desktop(dir.path());
-    let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
-        .build()
-        .unwrap();
     for (field, value) in [("baseUrl", url.as_str()), ("model", "fixture-model")] {
         invoke(
             &win,
@@ -82,14 +133,4 @@ fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
     );
     assert_eq!(invoke(&win, "generate_report", &key).unwrap(), 2);
     tauri::async_runtime::block_on(server).unwrap();
-    drop(win);
-    drop(app);
-
-    let reopened = desktop(dir.path());
-    let reader = tauri::WebviewWindowBuilder::new(&reopened, "page-report", Default::default())
-        .build()
-        .unwrap();
-    let saved = invoke(&reader, "get_report", &key).unwrap();
-    assert_eq!(saved["revision"], 2);
-    assert_eq!(saved["html"], "<article>Revised report</article>");
 }

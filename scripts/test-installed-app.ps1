@@ -16,7 +16,7 @@ $target = 'x86_64-pc-windows-msvc'
 $targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$root/src-tauri/target" }
 $releaseDir = Join-Path $targetDir "$target/release"
 $installer = Join-Path $releaseDir "bundle/nsis/${product}_$($config.version)_x64-setup.exe"
-$baselineVersion = '0.0.1'
+$baselineVersion = '26.12.0'
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product"
 $locationKey = "HKCU:\Software\wisenote\$product"
 $dataDir = Join-Path $env:LOCALAPPDATA $config.identifier
@@ -33,26 +33,19 @@ function Assert-CleanProfile {
     if (Get-Process -Name wisenote -ErrorAction SilentlyContinue) { throw 'WiseNote is already running' }
 }
 
-function New-BaselineInstaller($work) {
-    # The first public release has no predecessor. Re-bundle the same executable
-    # with an older installer version and the same installation identity.
-    $testTarget = Join-Path $work 'target'
-    $testRelease = Join-Path $testTarget "$target/release"
-    $null = New-Item -ItemType Directory -Path $testRelease -Force
-    Copy-Item -LiteralPath "$releaseDir/wisenote.exe" -Destination $testRelease
-    $override = Join-Path $work 'baseline.json'
-    [IO.File]::WriteAllText($override, (@{ version = $baselineVersion } | ConvertTo-Json))
-    $originalTarget = $env:CARGO_TARGET_DIR
-    Push-Location $root
-    try {
-        $env:CARGO_TARGET_DIR = $testTarget
-        & pnpm tauri bundle --target $target --bundles nsis --config $override 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot bundle the upgrade test baseline' }
-    } finally {
-        $env:CARGO_TARGET_DIR = $originalTarget
-        Pop-Location
+function Get-BaselineInstaller($work) {
+    $name = "WiseNote-v$baselineVersion-windows-x64-setup.exe"
+    $path = Join-Path $work $name
+    Invoke-WebRequest "https://github.com/nilesthump/WiseNote/releases/download/v$baselineVersion/$name" -OutFile $path
+    if ((Get-FileHash -LiteralPath $path).Hash -ne '8f201b585c46026d564586d7e709702c145002107eea696484c6b4e934fa6af4') {
+        throw 'The downloaded 26.12.0 installer did not match its published digest'
     }
-    (Get-Item -LiteralPath "$testRelease/bundle/nsis/${product}_${baselineVersion}_x64-setup.exe").FullName
+    $path
+}
+
+function Test-FixtureStore($operation, $directory) {
+    & node "$PSScriptRoot/installed-storage.mjs" $operation "$directory/wisenote.sqlite3" $day
+    if ($LASTEXITCODE -ne 0) { throw "SQLite fixture $operation failed in $directory" }
 }
 
 function Assert-InstalledVersion($directory, $version) {
@@ -83,10 +76,23 @@ $work = Join-Path $tempRoot ("wisenote-ship-" + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
 $chosen = Join-Path $work '自选 安装目录'
 $app = Join-Path $chosen 'wisenote.exe'
+$settings = Join-Path $chosen 'settings.toml'
+$legacy = Join-Path $settingsDir 'settings.toml'
+$sourceVolume = [IO.Path]::GetPathRoot($dataDir)
+# Hosted Windows runners have the repo on D: and the profile on C:.
+$migrationRoot = if ([IO.Path]::GetPathRoot($root) -ne $sourceVolume) { $root } else { $work }
+$dataFixture = Join-Path $migrationRoot ("wisenote-data-" + [Guid]::NewGuid().ToString('N'))
+$destination = Join-Path $dataFixture '迁移 数据'
 $day = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'China Standard Time').ToString('yyyy-MM-dd')
 $oldArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 try {
-    $baseline = New-BaselineInstaller $work
+    $baseline = Get-BaselineInstaller $work
+    $fresh = Join-Path $work '首次 安装'
+    Invoke-SilentInstaller $installer "/S /NS /D=$fresh"
+    Assert-InstalledVersion $fresh $config.version
+    if ((Get-FileHash -LiteralPath "$fresh/settings.toml").Hash -ne
+        (Get-FileHash -LiteralPath "$root/src-tauri/nsis/settings.toml").Hash) { throw 'New install lacks the default config' }
+    Invoke-SilentInstaller "$fresh/uninstall.exe" "/S _?=$fresh"
     Invoke-InstallerWizard -InstallerPath $baseline -InstallDirectory $chosen
     Assert-InstalledVersion $chosen $baselineVersion
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility'
@@ -95,16 +101,54 @@ try {
         throw 'First launch did not create the database in local app data'
     }
     Test-InstalledJournal $app $day
+    Test-FixtureStore seed $dataDir
+    # Seed a 26.12.0 TOML including a language pack and legacy model settings.
+    $null = New-Item -ItemType Directory -Path $settingsDir -Force
+    [IO.File]::WriteAllText($legacy, @'
+[general]
+language = "zh-CN"
+zone = "Asia/Shanghai"
+country = "CN"
+[[general.packs]]
+locale = "fr"
+name = "Français"
+[general.packs.messages]
+"界面语言" = "Langue"
+[llm]
+base_url = "https://example.test/v1"
+'@)
+    $legacyHash = (Get-FileHash -LiteralPath $legacy).Hash
     Invoke-SilentInstaller $installer
     Assert-InstalledVersion $chosen $config.version
+    if ((Get-FileHash -LiteralPath $settings).Hash -ne $legacyHash) { throw 'Upgrade lost legacy settings' }
     Test-InstalledJournal $app $day
-    Write-Host "Installed into the selected directory, reopened the journal, and upgraded $baselineVersion to $($config.version) with the journal intact."
+    Set-InstalledDataDirectory $app $destination
+    Test-InstalledJournal $app $day -Create -Title 'Migrated journal'
+    Test-FixtureStore source $dataDir
+    Test-FixtureStore target $destination
+    $migratedHash = (Get-FileHash -LiteralPath $settings).Hash
+    Invoke-SilentInstaller $installer
+    if ((Get-FileHash -LiteralPath $settings).Hash -ne $migratedHash) { throw 'Overlay replaced active settings' }
+    Test-InstalledJournal $app $day -Title 'Migrated journal'
+    Move-Item -LiteralPath $settings -Destination "$work/settings.saved"
+    Test-InstalledJournal $app $day -Title 'Migrated journal'
+    if ((Get-FileHash -LiteralPath $settings).Hash -ne $migratedHash) { throw 'Repair did not restore active settings' }
+    Test-FixtureStore source $dataDir
+    Test-FixtureStore target $destination
+    Write-Host "Upgraded $baselineVersion to $($config.version) in $chosen. Migrated to $destination and recovered $settings."
 } finally {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $oldArguments
     if (Test-Path -LiteralPath "$chosen/uninstall.exe") {
         # Run the NSIS uninstaller in place and wait for it before removing its directory.
         Invoke-SilentInstaller "$chosen/uninstall.exe" "/S _?=$chosen"
         if (Test-Path -LiteralPath $uninstallKey) { throw 'Uninstall left the application registered' }
+    }
+    if (Test-Path -LiteralPath $dataFixture) {
+        $resolved = (Resolve-Path -LiteralPath $dataFixture).Path
+        if ((Split-Path $resolved) -ne $migrationRoot -or (Split-Path $resolved -Leaf) -notmatch '^wisenote-data-[a-f0-9]{32}$') {
+            throw "Unexpected test data directory $resolved"
+        }
+        Remove-Item -LiteralPath $resolved -Recurse -Force
     }
     # Only delete this invocation's GUID-named temporary build and installation.
     $resolved = (Resolve-Path -LiteralPath $work).Path

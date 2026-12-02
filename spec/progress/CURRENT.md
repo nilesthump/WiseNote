@@ -4,7 +4,9 @@
 
 版本基线与任务分配承接 [PR #18](https://github.com/nilesthump/WiseNote/pull/18) 的 main 合入提交 `2608f68`。本轮交付[冻结需求与架构入口](../26.12.1/README.md)、[任务清单](../26.12.1/tasks/README.md)和[基线验收记录](../26.12.1/evidence/bootstrap.md)。
 
-六项实施任务均待领取。下一项为 **#11 数据目录与启动恢复**。#13 可独立领取，#15 等待 #11、#13 合入，#14 等待 #15 合入。#12、#16 可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。每次领取和移交时，在本节更新任务、基线提交及 PR。
+**#11 数据目录与启动恢复** 由 [PR #20](https://github.com/nilesthump/WiseNote/pull/20) 交付，领取基线为 [PR #19](https://github.com/nilesthump/WiseNote/pull/19) 的远端 main 合入提交 `3c7fcdd`。本地 Windows 已通过 38 项前端测试、51 项 Rust 测试及 x64 NSIS 构建。[数据目录与修复验收](../26.12.1/evidence/storage.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/20/checks) · [合入记录](https://github.com/nilesthump/WiseNote/pull/20)
+
+#11 合并后，下一项为 **#13 模型端点地址**。#15 等待 #11、#13 合入，#14 等待 #15 合入。#12、#16 可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。
 
 ## 设计审核记录
 

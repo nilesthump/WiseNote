@@ -1,0 +1,5 @@
+[general]
+country = "CN"
+zone = "Asia/Shanghai"
+language = "zh-CN"
+packs = []

@@ -2,7 +2,7 @@ use crate::database::error;
 use crate::models::{LanguagePack, Preferences, StorageError};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 impl Default for Preferences {
@@ -19,23 +19,99 @@ impl Default for Preferences {
 pub(crate) struct SettingsFile(pub(crate) PathBuf);
 
 impl SettingsFile {
-    pub(crate) fn document(&self) -> Result<toml::Table, StorageError> {
-        match fs::read_to_string(self.0.join("settings.toml")) {
-            Ok(text) => text.parse().map_err(|_| error("TOML", "设置文件格式无效")),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(toml::Table::new()),
-            Err(e) => Err(error("filesystem", e.to_string())),
+    fn path(&self) -> PathBuf {
+        self.0.join("settings.toml")
+    }
+
+    fn stage(&self, bytes: &[u8]) -> std::io::Result<tempfile::NamedTempFile> {
+        let mut tmp = tempfile::NamedTempFile::new_in(&self.0)?;
+        tmp.write_all(bytes)?;
+        tmp.as_file().sync_all()?;
+        Ok(tmp)
+    }
+
+    pub(crate) fn reconcile_recovery_copy(&self) -> std::io::Result<()> {
+        let active = fs::read(self.path())?;
+        let mirror = self.0.join("settings.recovery.toml");
+        if fs::read(&mirror).is_ok_and(|copy| copy == active) {
+            return Ok(());
         }
+        self.stage(&active)?.persist(mirror)?;
+        Ok(())
+    }
+
+    pub(crate) fn read_if_present(&self) -> Result<Option<toml::Table>, StorageError> {
+        let path = self.path();
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(error("filesystem", format!("{}：{e}", path.display()))),
+        };
+        text.parse().map(Some).map_err(|e: toml::de::Error| {
+            let line = e
+                .span()
+                .map(|span| {
+                    text.as_bytes()[..span.start.min(text.len())]
+                        .iter()
+                        .filter(|&&b| b == b'\n')
+                        .count()
+                        + 1
+                })
+                .unwrap_or(1);
+            error(
+                "TOML",
+                format!("{} 第 {line} 行：{}", path.display(), e.message()),
+            )
+        })
+    }
+
+    pub(crate) fn document(&self) -> Result<toml::Table, StorageError> {
+        self.read_if_present()?.ok_or_else(|| {
+            error(
+                "filesystem",
+                format!("配置文件缺失：{}", self.path().display()),
+            )
+        })
     }
 
     fn general(doc: &toml::Table) -> Result<Preferences, StorageError> {
-        doc.get("general").map_or_else(
+        let prefs = doc.get("general").map_or_else(
             || Ok(Preferences::default()),
             |v| {
                 v.clone()
                     .try_into()
                     .map_err(|_| error("TOML", "常规设置格式无效"))
             },
-        )
+        )?;
+        if country_for_zone(&prefs.zone)? != prefs.country || !has_language(&prefs, &prefs.language)
+        {
+            return Err(error("TOML", "常规设置格式无效"));
+        }
+        Ok(prefs)
+    }
+
+    pub(crate) fn configured_directory(doc: &toml::Table) -> Result<Option<PathBuf>, StorageError> {
+        Self::general(doc)?;
+        crate::model_settings::validate_section(doc)?;
+        doc.get("data_directory")
+            .map(|value| {
+                value
+                    .as_str()
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_absolute())
+                    .ok_or_else(|| error("TOML", "data_directory 必须为绝对目录路径"))
+            })
+            .transpose()
+    }
+
+    pub(crate) fn set_directory(&self, path: &Path) -> Result<(), StorageError> {
+        self.update_document(|doc| {
+            let path = path
+                .to_str()
+                .ok_or_else(|| error("filesystem", "无法将数据目录保存为 UTF-8 路径"))?;
+            doc.insert("data_directory".into(), path.into());
+            Ok(())
+        })
     }
 
     fn update(
@@ -58,7 +134,6 @@ impl SettingsFile {
         change: impl FnOnce(&mut toml::Table) -> Result<T, StorageError>,
     ) -> Result<T, StorageError> {
         let io = |e: std::io::Error| error("filesystem", e.to_string());
-        fs::create_dir_all(&self.0).map_err(io)?;
         let lock = File::options()
             .read(true)
             .write(true)
@@ -67,14 +142,31 @@ impl SettingsFile {
             .open(self.0.join("settings.lock"))
             .map_err(io)?;
         lock.lock().map_err(io)?;
-        let mut doc = self.document()?;
+        let original = self.document()?;
+        let mut doc = original.clone();
         let result = change(&mut doc)?;
         let content = toml::to_string(&doc).map_err(|e| error("TOML", e.to_string()))?;
-        let mut tmp = tempfile::NamedTempFile::new_in(&self.0).map_err(io)?;
-        tmp.write_all(content.as_bytes()).map_err(io)?;
-        tmp.as_file().sync_all().map_err(io)?;
-        tmp.persist(self.0.join("settings.toml"))
+        // Prepare both replacements and the rollback copy before publishing either.
+        let previous = toml::to_string(&original).map_err(|e| error("TOML", e.to_string()))?;
+        let rollback = self.stage(previous.as_bytes()).map_err(io)?;
+        let active = self.stage(content.as_bytes()).map_err(io)?;
+        let mirror = self.0.join("settings.recovery.toml");
+        self.stage(content.as_bytes())
+            .map_err(io)?
+            .persist(&mirror)
             .map_err(|e| io(e.error))?;
+        if let Err(e) = active.persist(self.path()) {
+            rollback.persist(&mirror).map_err(|restore| {
+                error(
+                    "filesystem",
+                    format!(
+                        "保存配置失败：{}；恢复配置副本失败：{}",
+                        e.error, restore.error
+                    ),
+                )
+            })?;
+            return Err(io(e.error));
+        }
         Ok(result)
     }
 }
@@ -132,11 +224,7 @@ fn install(prefs: &mut Preferences, pack: LanguagePack) -> Result<(), StorageErr
 
 #[tauri::command]
 pub(crate) fn get_preferences(file: State<SettingsFile>) -> Result<Preferences, StorageError> {
-    let prefs = SettingsFile::general(&file.document()?)?;
-    if country_for_zone(&prefs.zone)? != prefs.country || !has_language(&prefs, &prefs.language) {
-        return Err(error("TOML", "常规设置格式无效"));
-    }
-    Ok(prefs)
+    SettingsFile::general(&file.document()?)
 }
 
 #[tauri::command]

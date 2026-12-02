@@ -29,10 +29,12 @@ export function testInEdge(
       const server = await createServer({
         cacheDir: join(profile, "vite"),
         logLevel: "error",
+        optimizeDeps: { entries: ["index.html"] },
         server: {
           host: "127.0.0.1",
           port: 0,
           hmr: false,
+          watch: { ignored: ["**/src-tauri/target/**"] },
           fs: { allow: [process.cwd(), join(profile, "vite")] },
         },
         plugins: [

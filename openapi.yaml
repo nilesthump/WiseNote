@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WiseNote IPC
-  version: 26.12.0
+  version: 26.12.1
 paths:
   /get_app_info:
     get:
@@ -365,6 +365,44 @@ paths:
               schema: { $ref: "#/components/schemas/Preferences" }
         default:
           $ref: "#/components/responses/Error"
+  /get_data_directory:
+    get:
+      operationId: get_data_directory
+      responses:
+        "200":
+          description: 当前活动数据库的目录
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataDirectory" }
+        default:
+          $ref: "#/components/responses/Error"
+  /pick_data_directory:
+    get:
+      operationId: pick_data_directory
+      responses:
+        "200":
+          description: 选中的 Windows 文件夹路径，用户取消时为空
+          content:
+            application/json:
+              schema: { type: [string, "null"] }
+        default:
+          $ref: "#/components/responses/Error"
+  /set_data_directory:
+    post:
+      operationId: set_data_directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DataDirectory" }
+      responses:
+        "200":
+          description: 成功切换后生效的数据库目录
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataDirectory" }
+        default:
+          $ref: "#/components/responses/Error"
   /set_region:
     post:
       operationId: set_region
@@ -545,6 +583,12 @@ components:
         generatedAt: { type: string }
         revision: { type: integer, format: int64 }
         cutoff: *businessDate
+    DataDirectory:
+      type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path: { type: string }
     Preferences:
       type: object
       additionalProperties: false

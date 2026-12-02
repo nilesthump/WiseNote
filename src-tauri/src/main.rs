@@ -3,6 +3,7 @@
 mod calendar;
 mod calendar_commands;
 mod database;
+mod folder_picker;
 mod journal;
 mod journal_commands;
 mod llm;
@@ -18,12 +19,38 @@ mod report_materials;
 mod report_store;
 mod schedule;
 mod schedule_commands;
+mod startup;
 #[cfg(test)]
 mod test_endpoint;
 
 use database::Database;
 use models::AppInfo;
 use tauri::Manager;
+
+#[tauri::command]
+fn get_data_directory(db: tauri::State<Database>) -> models::DataDirectory {
+    models::DataDirectory {
+        path: db.directory().display().to_string(),
+    }
+}
+
+#[tauri::command]
+async fn set_data_directory<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    path: String,
+) -> Result<models::DataDirectory, models::StorageError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = app.state::<Database>();
+        let file = app.state::<preferences::SettingsFile>();
+        let directory =
+            db.switch_directory(std::path::Path::new(&path), |dir| file.set_directory(dir))?;
+        Ok(models::DataDirectory {
+            path: directory.display().to_string(),
+        })
+    })
+    .await
+    .map_err(|e| database::error("filesystem", e.to_string()))?
+}
 
 #[tauri::command]
 fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
@@ -37,6 +64,9 @@ fn get_app_info<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> AppInfo {
 fn commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         get_app_info,
+        get_data_directory,
+        set_data_directory,
+        folder_picker::pick_data_directory,
         model_settings::get_model_settings,
         model_settings::set_model_setting,
         llm_commands::request_model_html,
@@ -68,12 +98,18 @@ fn main() {
         .setup(|app| {
             app.manage(llm::LlmTransport::new());
             app.manage(report_commands::ReportJobs::default());
-            app.manage(preferences::SettingsFile(app.path().app_config_dir()?));
-            let database = Database::new(app.path().app_local_data_dir()?);
-            if let Err(error) = database.initialize() {
-                // Keep the application available. The next database operation retries opening the store.
-                eprintln!("{}: {}", error.source, error.message);
-            }
+            let (file, database) = startup::load(
+                &std::env::current_exe()?,
+                app.path().app_local_data_dir()?,
+                &app.package_info().version.to_string(),
+            )
+            .map_err(|cause| {
+                let message = format!("{}：{}", cause.source, cause.message);
+                #[cfg(windows)]
+                startup::show_failure(&message);
+                std::io::Error::other(message)
+            })?;
+            app.manage(file);
             app.manage(database);
             Ok(())
         })
@@ -125,6 +161,7 @@ mod tests {
     #[test]
     fn model_commands_use_the_saved_configuration_and_reject_empty_material() {
         let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("settings.toml"), "").unwrap();
         let app = commands(mock_builder())
             .manage(preferences::SettingsFile(dir.path().into()))
             .manage(llm::LlmTransport::new())
@@ -210,6 +247,7 @@ mod tests {
     fn preference_and_calendar_commands_round_trip_through_tauri() {
         use models::{CalendarDay, Preferences};
         let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("settings.toml"), "").unwrap();
         let app = commands(mock_builder())
             .manage(preferences::SettingsFile(dir.path().into()))
             .manage(Database::new(dir.path().into()))

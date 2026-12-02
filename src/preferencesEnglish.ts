@@ -1,5 +1,9 @@
 export const preferencesEnglish: Record<string, string> = {
   常规: "General",
+  数据目录: "Data folder",
+  "当前目录：{path}": "Current folder: {path}",
+  选择文件夹: "Choose folder",
+  应用目录: "Apply folder",
   界面语言: "Interface language",
   "导入本地语言包（JSON）": "Import local language pack (JSON)",
   "语言包不是有效的 JSON 文件": "The language pack is not valid JSON.",
