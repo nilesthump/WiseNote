@@ -14,7 +14,7 @@
 
 **#12 侧栏露珠与桌面通知** 由 [PR #24](https://github.com/nilesthump/WiseNote/pull/24) 交付，领取基线为 #14 的远端 main 合入提交 `23391fe`。按所有者反馈将露珠破裂、通知破膜和上飘调至原速的 0.65 倍。本地通过 44 项前端和 69 项 Rust 测试、x64 NSIS 打包，并在 WebView2 中核对了通知关闭与同窗设置切页。[实际速度回放与双屏模拟样本](../26.12.1/evidence/bubbles.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/24/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/24)
 
-#12 合入后的下一项为 **#16 语言包开发说明**。全部功能合入后领取 SHIP，验证覆盖升级并发布。
+**#16 语言包开发说明** 已领取，基线为 [PR #24](https://github.com/nilesthump/WiseNote/pull/24) 的远端 main 合入提交 `dda2ed0`。本项交付贡献者说明、完整键模板及最小法语包的导入和切换验收。全部功能合入后领取 SHIP，验证覆盖升级并发布。
 
 ## 设计审核记录
 
