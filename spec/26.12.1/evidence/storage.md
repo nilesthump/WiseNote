@@ -1,6 +1,6 @@
 # #11 数据目录与启动恢复
 
-实现基线为 `3c7fcdd`。配置预置、同版修复及整库迁移由本任务交付。验收以[审核原稿的目录与启动用例](../Requirement&Design.md#验收用例)为依据。
+实现基线为 `3c7fcdd`。配置预置、同版修复及整库迁移由 [PR #20](https://github.com/nilesthump/WiseNote/pull/20) 交付。Windows x64 构建生成 26.12.1 NSIS 安装包。实装验收的实际路径和记录 ID 见 [windows-validation 日志](https://github.com/nilesthump/WiseNote/pull/20/checks)。验收以[审核原稿的目录与启动用例](../Requirement&Design.md#验收用例)为依据。
 
 ## 输入与操作
 
