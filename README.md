@@ -19,3 +19,5 @@ pnpm tauri dev
 ```
 
 正式安装包由通过验证的 main 提交打版本标签后生成。首版功能与验收记录见 [26.12.0 版本索引](spec/26.12.0/README.md)。本轮开发从 [26.12.1 任务清单](spec/26.12.1/tasks/README.md)和[当前进度](spec/progress/CURRENT.md)领取。
+
+翻译 WiseNote 界面可从[语言包开发说明](docs/language-packs/README.md)取得完整模板，并用最小法语示例验证导入。
