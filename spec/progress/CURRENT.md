@@ -16,7 +16,7 @@
 
 **#16 语言包开发说明** 由 [PR #25](https://github.com/nilesthump/WiseNote/pull/25) 交付，领取基线为 #12 的远端 main 合入提交 `dda2ed0`。完整模板含 261 个键，其中 34 条带具名占位符。安装版成功导入完整模板与最小法语包，验证了实际路径替换，以及 `Langue` 与“常规”同屏显示。本地通过 48 项前端测试与 69 项 Rust 测试。[语言包验收](../26.12.1/evidence/language.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/25/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/25)
 
-本会话已领取 [SHIP 安装升级与发布](../26.12.1/evidence/ship.md)。领取基线为 #16 合入后的远端 main 提交 `ec679e4`。本项验收从已发布的 26.12.0 覆盖升级，并在受检 main 上发布 Windows x64 NSIS 安装包。
+**SHIP 安装升级与发布** 由 [PR #26](https://github.com/nilesthump/WiseNote/pull/26) 跟踪，领取基线为 #16 合入后的远端 main 提交 `ec679e4`。本地通过 48 项前端测试、69 项 Rust 测试及 x64 NSIS 构建。新装、26.12.0 覆盖升级和迁移后的重开由两个独立 Windows 账户验收。此项为 26.12.1 清单的最后一项，发布提交与资产以 [v26.12.1 正式发布记录](https://github.com/nilesthump/WiseNote/releases/tag/v26.12.1) 为准。[安装升级验收](../26.12.1/evidence/ship.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/26/checks)
 
 ## 设计审核记录
 
