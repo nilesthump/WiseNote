@@ -1,3 +1,14 @@
+.dew-button[data-burst] {
+  background-image:
+    radial-gradient(ellipse at 24% 0%, #fff 0%, #ffffff36 39%, transparent 62%),
+    linear-gradient(158deg, #fbfdfc, #edf3f2 60%, #cbd7d7 92%, #fff);
+  border-color: #a9b8b9;
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 1px #fff,
+    0 1px 3px #25424c25;
+}
+
 .dew-burst-overlay {
   position: fixed;
   inset: 0;
@@ -7,36 +18,52 @@
 }
 
 .dew-burst-frame,
+.dew-burst-shine,
 .dew-burst-film,
 .dew-burst-drop {
   position: absolute;
   pointer-events: none;
 }
 
+.dew-burst-shine {
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  transform-origin: var(--contact-x) var(--contact-y);
+  background: radial-gradient(
+    ellipse 16px 7px at var(--contact-x) var(--contact-y),
+    white 8%,
+    #ffffffc9 27%,
+    #a1b3bd80 63%,
+    transparent 100%
+  );
+}
+
 .dew-burst-film {
   inset: 0;
   border-radius: inherit;
-  border: 2px solid #56a495;
+  transform-origin: var(--contact-x) var(--contact-y);
+  border: 1px solid #a7b7bd;
+  background: linear-gradient(156deg, #fff, #dce5e6ba 42%, #b3c2c8aa 78%, #fff);
   box-shadow:
-    inset 0 1px 2px #fff,
-    0 0 3px #639f9470;
+    inset 0 1px 2px white,
+    inset 0 -2px 2px #fbffff,
+    0 1px 3px #4e676863;
 }
 
 .dew-burst-drop {
-  width: 7px;
-  height: 7px;
-  margin: -3px;
-  border-radius: 65% 42% 60% 43%;
+  left: var(--contact-x);
+  top: var(--contact-y);
+  translate: -50% -50%;
+  border-radius: 58% 40% 55% 48%;
   background: radial-gradient(
-    circle at 32% 26%,
-    white 10%,
-    #abdcd6 40%,
-    #4b9389 76%
+    ellipse at 32% 22%,
+    white 13%,
+    #d7e4e6 42%,
+    #839ba5 75%,
+    white
   );
-  box-shadow: 0 0 0 0.6px #3887799e;
-}
-
-.dew-burst-drop:nth-child(even) {
-  width: 5px;
-  height: 5px;
+  box-shadow:
+    inset 0 -1px 1px white,
+    0 1px 2px #354e5a5e;
 }

@@ -46,6 +46,7 @@ export function DewButton({
       className={`dew-button ${className}`}
       style={{ width, height, color: textColor, backgroundColor, ...style }}
       data-collision={collision || undefined}
+      data-burst={burst || undefined}
       data-resting={resting || undefined}
       onPointerEnter={(e) => {
         setResting(false);
@@ -60,7 +61,8 @@ export function DewButton({
         animation.current = controller;
         setResting(true);
         try {
-          await playDewBurst(button, controller.signal);
+          const contact = e.detail ? { x: e.clientX, y: e.clientY } : null;
+          await playDewBurst(button, contact, controller.signal);
         } finally {
           animation.current = null;
           if (!controller.signal.aborted && button.isConnected) onBurstEnd?.();
