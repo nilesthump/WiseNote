@@ -279,13 +279,18 @@ mod tests {
         }
         assert!(call("set_region", r#"{"zone":"unsupported"}"#).is_err());
         assert!(call("set_language", r#"{"locale":"fr"}"#).is_err());
-        call(
-            "import_language_pack",
-            r#"{"pack":{"locale":"fr","name":"Français","messages":{"设置":"Paramètres"}}}"#,
-        )
-        .unwrap();
+        for pack in [
+            include_str!("../../docs/language-packs/template.json"),
+            include_str!("../../docs/language-packs/fr.json"),
+        ] {
+            call("import_language_pack", &format!(r#"{{"pack":{pack}}}"#)).unwrap();
+        }
         call("set_language", r#"{"locale":"fr"}"#).unwrap();
-        assert_eq!(read().language, "fr");
+        let prefs = read();
+        assert_eq!(prefs.language, "fr");
+        assert_eq!(prefs.packs.len(), 2);
+        let french = prefs.packs.iter().find(|pack| pack.locale == "fr").unwrap();
+        assert_eq!(french.messages["界面语言"], "Langue");
         let query = r#"{"query":{"country":"CN","start":"2024-10-01","end":"2024-10-01"}}"#;
         let days = || {
             call("get_calendar_days", query)

@@ -1,9 +1,33 @@
 export const preferencesEnglish: Record<string, string> = {
   常规: "General",
+  "API-KEY": "API-KEY",
+  "Base URL": "Base URL",
   数据目录: "Data folder",
   "当前目录：{path}": "Current folder: {path}",
   选择文件夹: "Choose folder",
   应用目录: "Apply folder",
+  "请在 Windows 应用中选择文件夹": "Choose a folder in the Windows app.",
+  "data_directory 必须为绝对目录路径":
+    "The data_directory setting requires an absolute folder path.",
+  "无法将数据目录保存为 UTF-8 路径":
+    "The data folder path cannot be saved as UTF-8.",
+  "{path}：请输入数据目录的绝对路径":
+    "{path}: Enter an absolute data folder path.",
+  "{path}：目标文件已存在，请选择其他目录":
+    "{path}: The destination file exists. Choose another folder.",
+  "{path}：目标已被替换，请选择其他目录":
+    "{path}: The destination has been replaced. Choose another folder.",
+  "{path}：迁移记录格式无效": "{path}: Invalid migration record.",
+  "{path}：活动数据库与迁移记录不符":
+    "{path}: The active database does not match the migration record.",
+  "{path}：迁移副本校验失败，版本 {version}，完整性 {integrity}":
+    "{path}: Could not verify the migrated copy. Version: {version}. Integrity: {integrity}.",
+  "{error}；清理迁移文件失败：{detail}":
+    "{error}. Could not clean up migration files: {detail}",
+  "配置文件缺失：{path}": "Missing settings file: {path}",
+  "{path} 第 {line} 行：{detail}": "{path}, line {line}: {detail}",
+  "保存配置失败：{error}；恢复配置副本失败：{detail}":
+    "Could not save settings: {error}. Could not restore the backup: {detail}",
   界面语言: "Interface language",
   "导入本地语言包（JSON）": "Import local language pack (JSON)",
   "语言包不是有效的 JSON 文件": "The language pack is not valid JSON.",
@@ -97,6 +121,10 @@ export const preferencesEnglish: Record<string, string> = {
   设置文件格式无效: "Invalid settings file format.",
   常规设置格式无效: "Invalid general preferences.",
   不支持该工作地区: "Unsupported work region.",
+  "请选择支持的工作国家／地区": "Choose a supported work country or region.",
+  "日期范围须为连续的 1 至 366 天": "Choose 1 to 366 consecutive days.",
+  "请选择工作日、假日或恢复国家日历":
+    "Choose workday, holiday, or the national calendar.",
   找不到该语言包: "Language pack not found.",
   "语言包需要语言标识、名称和非空译文":
     "A language pack needs a locale, name and nonempty translations.",

@@ -62,7 +62,7 @@ export function ReportReader({
     <ControlBar
       left={
         <span className="window-title" data-tauri-drag-region>
-          {name} · {periodStart}
+          {t("{page} · {date}", { page: name, date: periodStart })}
         </span>
       }
       right={

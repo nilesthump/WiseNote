@@ -4,6 +4,7 @@ import {
   calendarLabel,
   setLanguage,
   t,
+  translateDiagnostic,
   translateEndpointError,
 } from "../src/i18n.ts";
 import { testInEdge } from "./edge-fixture.mjs";
@@ -60,6 +61,33 @@ test("report diagnostics retain both budget counts in the selected language", ()
   );
   setLanguage("zh-CN");
   assert.equal(translateEndpointError(overBudget), overBudget);
+});
+
+test("local packs translate diagnostic templates without interpreting their arguments", () => {
+  const path = "D:\\工作：归档\\{error}";
+  setLanguage("fr", {
+    "{path}：目标文件已存在，请选择其他目录":
+      "Fichier déjà présent dans {path}",
+    "{country} 以下日期缺少日历数据，请在日期详情标记工作日或假日：{dates}":
+      "Dates manquantes pour {country} : {dates}",
+  });
+  assert.equal(
+    translateDiagnostic(
+      "filesystem",
+      `${path}：目标文件已存在，请选择其他目录`,
+    ),
+    `Fichier déjà présent dans ${path}`,
+  );
+  assert.equal(
+    translateDiagnostic(
+      "日历",
+      "CN 以下日期缺少日历数据，请在日期详情标记工作日或假日：2026-12-01、2026-12-02",
+    ),
+    "Dates manquantes pour CN : 2026-12-01、2026-12-02",
+  );
+  const detail = `${path}：Access denied (os error 5)`;
+  assert.equal(translateDiagnostic("filesystem", detail), detail);
+  setLanguage("zh-CN");
 });
 
 async function changeEditorLanguage() {

@@ -5,7 +5,7 @@ import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 export function translatedWindowTitle(title: string) {
   const [page, date] = title.split(" · ");
   return date && /^\d{4}-\d{2}-\d{2}$/.test(date)
-    ? `${t(page)} · ${date}`
+    ? t("{page} · {date}", { page: t(page), date })
     : t(title);
 }
 

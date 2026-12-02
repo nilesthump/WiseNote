@@ -14,7 +14,9 @@
 
 **#12 侧栏露珠与桌面通知** 由 [PR #24](https://github.com/nilesthump/WiseNote/pull/24) 交付，领取基线为 #14 的远端 main 合入提交 `23391fe`。按所有者反馈将露珠破裂、通知破膜和上飘调至原速的 0.65 倍。本地通过 44 项前端和 69 项 Rust 测试、x64 NSIS 打包，并在 WebView2 中核对了通知关闭与同窗设置切页。[实际速度回放与双屏模拟样本](../26.12.1/evidence/bubbles.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/24/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/24)
 
-#12 合入后的下一项为 **#16 语言包开发说明**。全部功能合入后领取 SHIP，验证覆盖升级并发布。
+**#16 语言包开发说明** 由 [PR #25](https://github.com/nilesthump/WiseNote/pull/25) 交付，领取基线为 #12 的远端 main 合入提交 `dda2ed0`。完整模板含 261 个键，其中 34 条带具名占位符。安装版成功导入完整模板与最小法语包，验证了实际路径替换，以及 `Langue` 与“常规”同屏显示。本地通过 48 项前端测试与 69 项 Rust 测试。[语言包验收](../26.12.1/evidence/language.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/25/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/25)
+
+#16 合入后下一项为 [SHIP 安装升级与发布](../26.12.1/evidence/ship.md)，需从 26.12.0 覆盖升级并核对发布资产。
 
 ## 设计审核记录
 

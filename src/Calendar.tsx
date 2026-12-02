@@ -284,7 +284,10 @@ export function Calendar({
                       aria-label={day.date}
                       title={
                         record
-                          ? day.date + " · " + dayDescription(record)
+                          ? t("{date} · {message}", {
+                              date: day.date,
+                              message: dayDescription(record),
+                            })
                           : day.date
                       }
                       aria-current={day.date === today ? "date" : undefined}
