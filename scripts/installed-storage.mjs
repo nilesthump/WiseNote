@@ -12,6 +12,14 @@ try {
       "INSERT INTO report(kind, period_start, html, generated_at, revision, country, zone, cutoff, covered_dates) VALUES ('day', ?, '<p>26.12.0 report</p>', ?, 3, 'CN', 'Asia/Shanghai', ?, ?)",
     ).run(day, day, day, JSON.stringify([day]));
   } else {
+    const profiles = db
+      .prepare("SELECT base_url, model, api_key_dpapi, selected FROM api_key")
+      .all();
+    assert.equal(profiles.length, 1);
+    assert.equal(profiles[0].base_url, "https://example.test/v1");
+    assert.equal(profiles[0].model, "");
+    assert.equal(profiles[0].api_key_dpapi, null);
+    assert.equal(profiles[0].selected, 1);
     assert.equal(
       db.prepare("SELECT name FROM schedule WHERE id = 1").get().name,
       "26.12.0 schedule",
