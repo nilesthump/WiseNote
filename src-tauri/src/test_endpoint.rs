@@ -51,6 +51,17 @@ impl TestEndpoint {
 }
 
 impl Call {
+    #[cfg(windows)]
+    pub(crate) fn has_bearer(&self, expected: &str) -> bool {
+        self.headers
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .any(|(name, value)| {
+                name.eq_ignore_ascii_case("authorization")
+                    && value.trim().strip_prefix("Bearer ") == Some(expected)
+            })
+    }
+
     pub(crate) async fn respond(mut self, status: u16, body: &Value) {
         let body = body.to_string();
         let reply = format!(

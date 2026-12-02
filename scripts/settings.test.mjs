@@ -30,8 +30,8 @@ async function configureSettings() {
             throw { source: "filesystem", message: "目标库已存在" };
           activePath = args.path.replace(/\\$/, "");
           return { path: activePath };
-        case "get_model_settings":
-          return { baseUrl: "", model: "", keyStatus: "missing" };
+        case "list_model_profiles":
+          return [];
         case "get_preferences":
           return structuredClone(state);
         case "import_language_pack":

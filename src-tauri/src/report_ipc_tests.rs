@@ -6,11 +6,7 @@ use std::path::Path;
 use tauri::test::{MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
 
 fn desktop(dir: &Path) -> tauri::App<MockRuntime> {
-    let file = preferences::SettingsFile(dir.into());
-    let database = Database::load(dir.into(), || {
-        preferences::SettingsFile::configured_directory(&file.document()?)
-    })
-    .unwrap();
+    let (file, database) = startup::load(&dir.join("wisenote.exe"), dir.into(), "26.12.1").unwrap();
     commands(mock_builder())
         .manage(database)
         .manage(file)
@@ -50,11 +46,13 @@ fn saved_and_legacy_endpoint_addresses_route_explicit_and_discovered_models() {
         &json!({"request":{"entryDate":"2024-05-15","title":"fixture","body":"completed"}}),
     )
     .unwrap();
-    let save = |field, value: &str| {
+    let profile = || invoke(&win, "list_model_profiles", &json!({})).unwrap()[0].clone();
+    let id = profile()["id"].clone();
+    let save = |url: &str, model: &str| {
         invoke(
             &win,
-            "set_model_setting",
-            &json!({"request":{"field":field,"value":value}}),
+            "update_model_profile",
+            &json!({"request":{"id":id,"name":"","baseUrl":url,"model":model}}),
         )
         .unwrap()
     };
@@ -95,19 +93,12 @@ fn saved_and_legacy_endpoint_addresses_route_explicit_and_discovered_models() {
     for (input, prefix) in cases {
         let expected = format!("{origin}{prefix}");
         if let Some(input) = input {
-            assert_eq!(
-                save("baseUrl", &format!("{origin}{input}"))["baseUrl"],
-                expected
-            );
-            save("model", "explicit");
+            save(&format!("{origin}{input}"), "explicit");
         }
-        assert_eq!(
-            invoke(&win, "get_model_settings", &json!({})).unwrap()["baseUrl"],
-            expected
-        );
+        assert_eq!(profile()["baseUrl"], expected);
         revision += 1;
         assert_eq!(invoke(&win, "generate_report", &key).unwrap(), revision);
-        save("model", "");
+        save(&expected, "");
         revision += 1;
         assert_eq!(invoke(&win, "generate_report", &key).unwrap(), revision);
     }
@@ -186,14 +177,21 @@ fn generate_and_move(dir: &Path) {
         }
     });
     let key = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
-    for (field, value) in [("baseUrl", url.as_str()), ("model", "fixture-model")] {
-        invoke(
-            &win,
-            "set_model_setting",
-            &json!({"request":{ "field":field,"value":value }}),
-        )
-        .unwrap();
-    }
+    invoke(
+        &win,
+        "create_model_profile",
+        &json!({"request":{
+            "name":"", "baseUrl":url, "model":"fixture-model", "apiKey":""
+        }}),
+    )
+    .unwrap();
+    let profiles = invoke(&win, "list_model_profiles", &json!({})).unwrap();
+    invoke(
+        &win,
+        "select_model_profile",
+        &json!({"id":profiles[0]["id"]}),
+    )
+    .unwrap();
     for (date, body) in [
         ("2024-05-15", "signed-off deliverable"),
         ("2024-05-16", "unrelated day"),
@@ -218,4 +216,119 @@ fn generate_and_move(dir: &Path) {
     );
     assert_eq!(invoke(&win, "generate_report", &key).unwrap(), 2);
     tauri::async_runtime::block_on(server).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn changing_profile_during_discovery_preserves_the_request_and_restarts_with_the_new_profile() {
+    const NEXT_URL: &str = "WISENOTE_TEST_NEXT_PROFILE_URL";
+    let report = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
+    let direct = json!({"request":{
+        "kind":"day","periodStart":"2024-05-15","language":"en","material":"test"
+    }});
+    if let Ok(next_url) = std::env::var(NEXT_URL) {
+        let first = tauri::async_runtime::block_on(TestEndpoint::new());
+        let app = desktop(&std::env::current_dir().unwrap());
+        let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        for (name, base, model, key) in [
+            ("Account A", first.url("/a"), "", "fixture-key-alpha"),
+            ("", next_url, "model-b", "fixture-key-beta"),
+        ] {
+            invoke(
+                &win,
+                "create_model_profile",
+                &json!({"request":{
+                    "name":name,"baseUrl":base,"model":model,"apiKey":key
+                }}),
+            )
+            .unwrap();
+        }
+        let profiles = invoke(&win, "list_model_profiles", &json!({})).unwrap();
+        let selected_id = |name| {
+            profiles
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["name"] == name)
+                .unwrap()["id"]
+                .as_i64()
+                .unwrap()
+        };
+        let b = selected_id("");
+        invoke(
+            &win,
+            "select_model_profile",
+            &json!({"id":selected_id("Account A")}),
+        )
+        .unwrap();
+        invoke(
+            &win,
+            "create_journal_entry",
+            &json!({"request":{
+                "entryDate":"2024-05-15","title":"fixture","body":"completed"
+            }}),
+        )
+        .unwrap();
+        let settings = win.clone();
+        let server = tauri::async_runtime::spawn(async move {
+            let get = first.receive().await;
+            assert!(get.headers.starts_with("GET /a/models "));
+            assert!(get.has_bearer("fixture-key-alpha"));
+            tauri::async_runtime::spawn_blocking(move || {
+                invoke(&settings, "select_model_profile", &json!({"id":b})).unwrap();
+            })
+            .await
+            .unwrap();
+            get.respond(200, &json!({"data":[{"id":"model-a"}]})).await;
+            expect_profile_completion(&first, "/a", "model-a", "fixture-key-alpha").await;
+        });
+        assert_eq!(invoke(&win, "generate_report", &report).unwrap(), 1);
+        tauri::async_runtime::block_on(server).unwrap();
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("settings.toml"), "").unwrap();
+    let second = tauri::async_runtime::block_on(TestEndpoint::new());
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", std::thread::current().name().unwrap()])
+        .current_dir(dir.path())
+        .env(NEXT_URL, second.url("/b"))
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let app = desktop(dir.path());
+    let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let server = tauri::async_runtime::spawn(async move {
+        for _ in 0..2 {
+            expect_profile_completion(&second, "/b", "model-b", "fixture-key-beta").await;
+        }
+    });
+    assert_eq!(
+        invoke(&win, "request_model_html", &direct).unwrap(),
+        "<p>Done</p>"
+    );
+    assert_eq!(invoke(&win, "generate_report", &report).unwrap(), 2);
+    tauri::async_runtime::block_on(server).unwrap();
+}
+
+#[cfg(windows)]
+async fn expect_profile_completion(endpoint: &TestEndpoint, prefix: &str, model: &str, key: &str) {
+    let post = endpoint.receive().await;
+    assert!(
+        post.headers
+            .starts_with(&format!("POST {prefix}/chat/completions "))
+    );
+    assert!(post.has_bearer(key));
+    assert_eq!(post.body["model"], model);
+    post.respond(
+        200,
+        &json!({"choices":[{
+            "finish_reason":"stop","message":{"content":"<p>Done</p>"}
+        }]}),
+    )
+    .await;
 }

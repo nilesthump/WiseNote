@@ -1,4 +1,5 @@
 use crate::database::{Database, error};
+use crate::model_settings::migration::LegacyModel;
 use crate::models::StorageError;
 use crate::preferences::SettingsFile;
 use std::path::{Path, PathBuf};
@@ -65,9 +66,11 @@ pub(crate) fn load(
         .parent()
         .ok_or_else(|| error("filesystem", "无法定位程序目录"))?;
     let file = SettingsFile(directory.into());
+    let mut legacy = None;
     let database = Database::load(default_dir, || {
         let doc = restore_config(&file, || run_installer(directory, version))?;
         let selected = SettingsFile::configured_directory(&doc)?;
+        legacy = LegacyModel::read(&doc)?;
         // A crash between the mirror and primary renames leaves the primary authoritative.
         // Repair the mirror before database recovery removes an uncommitted snapshot.
         if let Err(e) = file.reconcile_recovery_copy() {
@@ -77,6 +80,14 @@ pub(crate) fn load(
         }
         Ok(selected)
     })?;
+    database.with_store(|store| store.import_legacy_model(legacy.as_ref()))?;
+    if legacy.is_some()
+        && let Err(cause) = file.clear_legacy_model()
+    {
+        // The active database is authoritative after commit. A read-only installation
+        // can use it immediately; the import marker makes a later cleanup safe.
+        eprintln!("旧模型配置已迁入数据库，稍后重试清理：{}", cause.message);
+    }
     Ok((file, database))
 }
 

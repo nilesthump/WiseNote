@@ -78,6 +78,22 @@ const REPORT_SCHEMA: &str = "
     PRAGMA user_version = 4;
 ";
 
+const CREDENTIAL_SCHEMA: &str = "
+    CREATE TABLE api_key (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL DEFAULT '',
+        base_url TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT '',
+        api_key_dpapi TEXT,
+        selected INTEGER NOT NULL DEFAULT 0 CHECK(selected IN (0, 1))
+    ) STRICT;
+    CREATE UNIQUE INDEX api_key_selected ON api_key(selected) WHERE selected = 1;
+    CREATE TABLE legacy_model_import (
+        id INTEGER PRIMARY KEY CHECK(id = 1)
+    ) STRICT;
+    PRAGMA user_version = 5;
+";
+
 pub struct Store {
     pub(crate) connection: Connection,
 }
@@ -128,8 +144,8 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     match version {
-        4 => return Ok(()),
-        1..=3 => backup_before_upgrade(path, version)?,
+        5 => return Ok(()),
+        1..=4 => backup_before_upgrade(path, version)?,
         0 => {
             // Version zero is only the initial, empty database. Never adopt unknown data.
             let populated: bool =
@@ -150,7 +166,10 @@ fn initialize(connection: &mut Connection, path: &Path) -> Result<(), StorageErr
         tx.execute_batch(CALENDAR_SCHEMA)?;
         tx.execute_batch(include_str!("../data/calendar.sql"))?;
     }
-    tx.execute_batch(REPORT_SCHEMA)?;
+    if version < 4 {
+        tx.execute_batch(REPORT_SCHEMA)?;
+    }
+    tx.execute_batch(CREDENTIAL_SCHEMA)?;
     tx.commit()?;
     Ok(())
 }
@@ -194,7 +213,7 @@ mod tests {
             .filter(|f| f.file_name().to_string_lossy().starts_with("wisenote-v1-"));
         let backup = Connection::open(backups.next().unwrap().path()).unwrap();
         assert!(backups.next().is_none());
-        for (conn, version) in [(&db, 4), (&backup, 1)] {
+        for (conn, version) in [(&db, 5), (&backup, 1)] {
             assert_eq!(
                 conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                     .unwrap(),
@@ -295,5 +314,49 @@ mod tests {
             .unwrap(),
             0
         );
+    }
+
+    #[test]
+    fn version_four_report_survives_in_the_upgraded_database_and_one_backup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wisenote.sqlite3");
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0")
+            .unwrap();
+        for schema in [
+            INITIAL_SCHEMA,
+            SCHEDULE_SCHEMA,
+            CALENDAR_SCHEMA,
+            REPORT_SCHEMA,
+        ] {
+            old.execute_batch(schema).unwrap();
+        }
+        old.execute_batch("INSERT INTO report VALUES ('day','2026-12-01','<p>已归档</p>','2026-12-01',3,'CN','Asia/Shanghai','2026-12-01','[]')").unwrap();
+        Store::open(&path).unwrap();
+        let current = Store::open(&path).unwrap();
+        let mut backups = fs::read_dir(dir.path())
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|f| f.file_name().to_string_lossy().starts_with("wisenote-v4-"));
+        let backup = Connection::open(backups.next().unwrap().path()).unwrap();
+        assert!(backups.next().is_none());
+        for (connection, version) in [(&backup, 4), (&current.connection, 5)] {
+            assert_eq!(
+                connection
+                    .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                    .unwrap(),
+                version
+            );
+            assert_eq!(
+                connection
+                    .query_row(
+                        "SELECT revision FROM report WHERE html='<p>已归档</p>'",
+                        [],
+                        |r| r.get::<_, i64>(0)
+                    )
+                    .unwrap(),
+                3
+            );
+        }
     }
 }

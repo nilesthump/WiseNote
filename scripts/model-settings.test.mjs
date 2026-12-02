@@ -6,13 +6,18 @@ async function configureModel() {
     await import("/node_modules/@tauri-apps/api/mocks.js");
   mockWindows("page-settings");
   window.isTauri = true;
-  const settings = {
-    baseUrl: "https://example.test/v1",
-    model: "old",
-    keyStatus: "unreadable",
-  };
+  const profiles = [
+    {
+      id: 1,
+      name: "Old",
+      displayName: "Old",
+      baseUrl: "https://old.test",
+      model: "old",
+      keyStatus: "unreadable",
+      selected: true,
+    },
+  ];
   const changes = [];
-  let failNext = false;
   mockIPC(
     (command, args) => {
       switch (command) {
@@ -27,30 +32,54 @@ async function configureModel() {
           return { name: "WiseNote", version: "test" };
         case "get_data_directory":
           return { path: "C:\\WiseNote" };
-        case "get_model_settings":
-          return { ...settings };
-        case "set_model_setting": {
-          const { field, value } = args.request;
-          changes.push({ field, value });
-          if (field === "baseUrl" && value === "bad")
+        case "list_model_profiles":
+          return structuredClone(profiles);
+        case "create_model_profile": {
+          const { apiKey, ...metadata } = args.request;
+          if (apiKey !== "fixture") throw Error("Missing new key");
+          changes.push(command);
+          profiles.push({
+            ...metadata,
+            id: 2,
+            displayName: "••••",
+            selected: false,
+            keyStatus: "ready",
+          });
+          return;
+        }
+        case "update_model_profile": {
+          const { id, name, baseUrl, model } = args.request;
+          if (Object.hasOwn(args.request, "apiKey"))
+            throw Error("Edit included a key");
+          if (baseUrl === "bad")
             throw {
               source: "settings",
               message: "请输入 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段",
             };
-          if (failNext) {
-            failNext = false;
-            throw { source: "filesystem", message: "Write failed" };
-          }
-          if (field === "apiKey")
-            settings.keyStatus = value ? "ready" : "missing";
-          else if (
-            field === "baseUrl" &&
-            value === "https://local.test/v2/chat/completions/"
-          )
-            settings.baseUrl = "https://local.test/v2";
-          else settings[field] = value.trim();
-          return { ...settings };
+          changes.push(command);
+          Object.assign(
+            profiles.find((p) => p.id === id),
+            {
+              name,
+              model,
+              displayName: name,
+              baseUrl: baseUrl.replace(/\/chat\/completions\/$/, ""),
+            },
+          );
+          return;
         }
+        case "select_model_profile":
+          changes.push(command);
+          for (const profile of profiles)
+            profile.selected = profile.id === args.id;
+          return;
+        case "delete_model_profile":
+          changes.push(command);
+          profiles.splice(
+            profiles.findIndex((p) => p.id === args.id),
+            1,
+          );
+          return;
         default:
           return false;
       }
@@ -58,125 +87,116 @@ async function configureModel() {
     { shouldMockEvents: true },
   );
   await import("/src/main.tsx");
-  const wait = async (reason, check) => {
+  const wait = async (message, check) => {
     for (let i = 0; i < 150; i++) {
       if (check()) return;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    throw Error(reason);
+    throw Error(message);
   };
-  const edit = async (input, value) => {
-    input.focus();
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    ).set.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  };
-  const enter = (input) =>
-    input.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+  const page = () => document.querySelector(".preferences-page");
+  const rows = () => page().querySelectorAll(".model-profile");
+  const input = (name) => page().querySelector(`input[name="${name}"]`);
+  const button = (caption, scope = page()) =>
+    [...scope.querySelectorAll("button")].find(
+      (b) => b.textContent === caption,
     );
-  const form = () => document.querySelector(".preferences-page");
   await wait(
     "Settings did not load",
     () => document.querySelectorAll("aside button").length === 2,
   );
   const [general, api] = document.querySelectorAll("aside button");
   api.click();
-  await wait("Missing recovery instructions", () =>
-    document
-      .querySelector("#apiKey-hint")
-      ?.textContent.includes("Enter a new key"),
+  await wait("Missing unreadable credential warning", () =>
+    page()?.textContent.includes("Add a replacement profile"),
   );
-  const [base, key, model] = form().querySelectorAll("input");
+  button("Add profile").click();
+  await wait("New profile form did not open", () => input("apiKey"));
   if (
-    !document
-      .getElementById(base.getAttribute("aria-describedby"))
-      ?.textContent.includes("full /chat/completions URL")
+    input("apiKey").type !== "password" ||
+    input("apiKey").value ||
+    !page()
+      .querySelector("#baseUrl-hint")
+      .textContent.includes("full /chat/completions URL")
   )
-    throw Error("Missing instructions for full endpoint URLs");
+    throw Error("Missing protected key input or endpoint help");
+  input("apiKey").value = "fixture";
+  input("baseUrl").value = "https://local.test/v2";
+  button("Save profile").click();
+  await wait("Add did not refresh the list", () => rows().length === 2);
   if (
-    base.value !== settings.baseUrl ||
-    model.value !== settings.model ||
-    key.type !== "password" ||
-    key.value ||
-    !key.placeholder
+    !rows()[0].querySelector("input").checked ||
+    !rows()[1].textContent.includes("••••") ||
+    page().textContent.includes("fixture") ||
+    input("apiKey")
   )
-    throw Error("Expected a saved endpoint, model and masked key");
-  key.focus();
-  key.blur();
-  await edit(model, "new-model");
-  enter(model);
-  await wait(
-    "Enter did not save the model",
-    () => settings.model === "new-model" && !model.readOnly,
-  );
-  if (changes.length !== 1 || settings.keyStatus !== "unreadable")
-    throw Error("An untouched key or duplicate Enter/blur event was submitted");
-  await edit(key, "fixture-key");
-  key.blur();
-  await wait(
-    "Key recovery did not update its status",
-    () =>
-      settings.keyStatus === "ready" &&
-      !document.querySelector("#apiKey-hint") &&
-      key.value === "",
-  );
-  if (!key.placeholder || changes.length !== 2)
-    throw Error("The replacement was not masked or was saved twice");
-  await edit(base, "bad");
-  base.blur();
+    throw Error("Adding a profile changed selection or exposed the key");
+
+  button("Edit profile", rows()[1]).click();
+  await wait("Edit did not open", () => input("baseUrl"));
+  if (input("name").value || input("apiKey"))
+    throw Error("Metadata editor contains a mask or a key field");
+  input("name").value = "Local";
+  input("model").value = "second";
+  input("baseUrl").value = "bad";
+  button("Save profile").click();
   await wait("Invalid endpoint feedback was not localized", () =>
-    form()
+    page()
       .querySelector('[role="alert"]')
-      ?.textContent.includes("Enter an HTTP or HTTPS URL. Remove credentials"),
+      ?.textContent.includes("Enter an HTTP or HTTPS URL"),
   );
-  failNext = true;
-  await edit(base, "https://local.test/v2/chat/completions/");
-  base.blur();
-  await wait("Write error was not reported", () =>
-    form()
-      .querySelector('[role="alert"]')
-      ?.textContent.includes("Write failed"),
+  if (input("name").value !== "Local" || profiles[1].name)
+    throw Error("Failed edit lost draft or modified saved profile");
+  input("baseUrl").value = "https://local.test/v2/chat/completions/";
+  button("Save profile").click();
+  await wait("Saved metadata did not refresh", () =>
+    rows()[1]?.textContent.includes("Local"),
+  );
+  rows()[1].querySelector("input").click();
+  await wait(
+    "Radio switch did not persist",
+    () =>
+      profiles[1].selected &&
+      !rows()[1].querySelector("input").matches(":disabled"),
+  );
+  general.click();
+  await wait("Settings did not close", () => !rows().length);
+  api.click();
+  await wait("Reopened list did not render", () => rows().length === 2);
+  if (
+    !rows()[1].querySelector("input").checked ||
+    rows()[0].querySelector("input").checked
+  )
+    throw Error("Reopened list did not restore selected item");
+  button("Edit profile", rows()[1]).click();
+  await wait(
+    "Reopened editor must show the normalized prefix",
+    () => input("baseUrl")?.value === "https://local.test/v2",
+  );
+  button("Cancel").click();
+  await wait("Editor did not close", () => rows().length === 2);
+  button("Delete profile", rows()[1]).click();
+  await wait(
+    "Deleting selected profile did not clear selection",
+    () =>
+      rows().length === 1 &&
+      !rows()[0].querySelector("input").checked &&
+      page().textContent.includes("Select or add a model profile"),
+  );
+  button("Delete profile", rows()[0]).click();
+  await wait(
+    "Last deletion did not empty the list",
+    () => rows().length === 0 && button("Add profile"),
   );
   if (
-    base.value !== "https://local.test/v2/chat/completions/" ||
-    settings.baseUrl !== "https://example.test/v1"
+    changes.join(",") !==
+    "create_model_profile,update_model_profile,select_model_profile,delete_model_profile,delete_model_profile"
   )
-    throw Error("Failed save lost the draft or changed the previous setting");
-  base.focus();
-  enter(base);
-  await wait(
-    "Retry did not save",
-    () =>
-      base.value === "https://local.test/v2" &&
-      !form().querySelector('[role="alert"]'),
-  );
-  form().querySelector(".model-setting button").click();
-  await wait(
-    "Explicit clear did not remove the key",
-    () =>
-      settings.keyStatus === "missing" &&
-      !key.placeholder &&
-      !form().querySelector(".model-setting button"),
-  );
-  if (changes.at(-1).field !== "apiKey" || changes.at(-1).value !== "")
-    throw Error("Clear did not send an explicit empty key");
-  general.click();
-  await wait("API settings did not close", () => !base.isConnected);
-  api.click();
-  await wait(
-    "Reopened settings did not show the saved API prefix",
-    () =>
-      form().querySelector('input[name="baseUrl"]')?.value ===
-      "https://local.test/v2",
-  );
+    throw Error("Unexpected or duplicate mutations");
 }
 
 testInEdge(
-  "model settings autosave each field, retain failed edits and recover a masked key",
+  "model profiles keep keys write-only, preserve failed drafts and refresh persisted choices",
   configureModel,
   { realTime: true },
 );
