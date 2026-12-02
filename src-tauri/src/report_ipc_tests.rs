@@ -30,6 +30,91 @@ fn invoke(
 }
 
 #[test]
+fn saved_and_legacy_endpoint_addresses_route_explicit_and_discovered_models() {
+    let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
+    let dir = tempfile::tempdir().unwrap();
+    let legacy = endpoint.url("/custom/v1/chat/completions/");
+    std::fs::write(
+        dir.path().join("settings.toml"),
+        format!("[llm]\nbase_url = '{legacy}'\nmodel = 'explicit'\n"),
+    )
+    .unwrap();
+    let app = desktop(dir.path());
+    let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let key = json!({"key":{"kind":"day","periodStart":"2024-05-15"}});
+    invoke(
+        &win,
+        "create_journal_entry",
+        &json!({"request":{"entryDate":"2024-05-15","title":"fixture","body":"completed"}}),
+    )
+    .unwrap();
+    let save = |field, value: &str| {
+        invoke(
+            &win,
+            "set_model_setting",
+            &json!({"request":{"field":field,"value":value}}),
+        )
+        .unwrap()
+    };
+    // Exercise the previously stored URL before the first settings write.
+    let cases = [
+        (None, "/custom/v1"),
+        (Some(""), ""),
+        (Some("/"), ""),
+        (Some("/v1/"), "/v1"),
+        (Some("/custom/v1"), "/custom/v1"),
+        (Some("/chat/completions"), ""),
+        (Some("/custom/v1/chat/completions/"), "/custom/v1"),
+    ];
+    let origin = endpoint.url("");
+    let server = tauri::async_runtime::spawn(async move {
+        for (_, prefix) in cases {
+            for model in ["explicit", "discovered"] {
+                if model == "discovered" {
+                    let get = endpoint.receive().await;
+                    assert!(get.headers.starts_with(&format!("GET {prefix}/models ")));
+                    get.respond(200, &json!({"data":[{"id":model}]})).await;
+                }
+                let post = endpoint.receive().await;
+                assert!(
+                    post.headers
+                        .starts_with(&format!("POST {prefix}/chat/completions "))
+                );
+                assert_eq!(post.body["model"], model);
+                post.respond(
+                    200,
+                    &json!({"choices":[{"finish_reason":"stop","message":{"content":"<p>Done</p>"}}]}),
+                )
+                .await;
+            }
+        }
+    });
+    let mut revision = 0;
+    for (input, prefix) in cases {
+        let expected = format!("{origin}{prefix}");
+        if let Some(input) = input {
+            assert_eq!(
+                save("baseUrl", &format!("{origin}{input}"))["baseUrl"],
+                expected
+            );
+            save("model", "explicit");
+        }
+        assert_eq!(
+            invoke(&win, "get_model_settings", &json!({})).unwrap()["baseUrl"],
+            expected
+        );
+        revision += 1;
+        assert_eq!(invoke(&win, "generate_report", &key).unwrap(), revision);
+        save("model", "");
+        revision += 1;
+        assert_eq!(invoke(&win, "generate_report", &key).unwrap(), revision);
+    }
+    tauri::async_runtime::block_on(server).unwrap();
+}
+
+#[test]
 fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
     const WRITER: &str = "WISENOTE_TEST_REPORT_WRITER";
     if std::env::var_os(WRITER).is_some() {
@@ -63,7 +148,7 @@ fn report_ipc_commits_only_success_and_reopens_offline_after_restart() {
 
 fn generate_and_move(dir: &Path) {
     let endpoint = tauri::async_runtime::block_on(TestEndpoint::new());
-    let url = endpoint.url();
+    let url = endpoint.url("/custom/v1");
     let app = desktop(dir);
     let win = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
         .build()

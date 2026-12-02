@@ -15,9 +15,9 @@ impl TestEndpoint {
         Self(TcpListener::bind("127.0.0.1:0").await.unwrap())
     }
 
-    pub(crate) fn url(&self) -> String {
+    pub(crate) fn url(&self, path: &str) -> String {
         let addr = self.0.local_addr().unwrap();
-        format!("http://{addr}/custom/v1")
+        format!("http://{addr}{path}")
     }
 
     pub(crate) async fn receive(&self) -> Call {

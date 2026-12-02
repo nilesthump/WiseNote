@@ -28,6 +28,12 @@ impl StoredModel {
         )
     }
 
+    fn read_with_prefix(doc: &toml::Table) -> Result<Self, StorageError> {
+        let mut stored = Self::read(doc)?;
+        stored.base_url = base_url(&stored.base_url)?;
+        Ok(stored)
+    }
+
     fn decrypted_key(&self) -> Result<Option<String>, StorageError> {
         let Some(blob) = &self.api_key_dpapi else {
             return Ok(None);
@@ -65,35 +71,42 @@ pub(crate) struct ModelConfig {
 }
 
 fn base_url(value: &str) -> Result<String, StorageError> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(String::new());
+    }
     let invalid = || {
         error(
             "settings",
-            "请输入含版本路径的 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段",
+            "请输入 HTTP 或 HTTPS 地址，移除凭据、查询参数及片段",
         )
     };
-    let url = tauri::Url::parse(value.trim()).map_err(|_| invalid())?;
+    let url = tauri::Url::parse(value).map_err(|_| invalid())?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
         || url.query().is_some()
         || url.fragment().is_some()
-        || url.path().trim_matches('/').is_empty()
     {
         return Err(invalid());
     }
-    Ok(url.as_str().trim_end_matches('/').into())
+    let mut prefix = url.path().trim_end_matches('/');
+    while let Some(parent) = prefix.strip_suffix("/chat/completions") {
+        prefix = parent.trim_end_matches('/');
+    }
+    Ok(format!("{}{prefix}", url.origin().ascii_serialization()))
 }
 
 impl SettingsFile {
     pub(crate) fn model_config(&self) -> Result<ModelConfig, StorageError> {
-        let stored = StoredModel::read(&self.document()?)?;
+        let stored = StoredModel::read_with_prefix(&self.document()?)?;
         if stored.base_url.is_empty() {
             return Err(error("settings", "请先填写模型地址"));
         }
         Ok(ModelConfig {
-            base_url: base_url(&stored.base_url)?,
             api_key: stored.decrypted_key()?.unwrap_or_default(),
+            base_url: stored.base_url,
             model: stored.model.trim().into(),
         })
     }
@@ -108,12 +121,7 @@ impl SettingsFile {
             let value = update.value;
             match update.field.as_str() {
                 "baseUrl" => {
-                    let address = if value.trim().is_empty() {
-                        String::new()
-                    } else {
-                        base_url(&value)?
-                    };
-                    settings.insert("base_url".into(), address.into());
+                    settings.insert("base_url".into(), value.into());
                 }
                 "model" => {
                     settings.insert("model".into(), value.trim().into());
@@ -133,7 +141,11 @@ impl SettingsFile {
                 }
                 _ => return Err(error("settings", "未知的模型设置字段")),
             }
-            Ok(StoredModel::read(doc)?.view())
+            let model = StoredModel::read_with_prefix(doc)?;
+            if update.field == "baseUrl" {
+                doc["llm"]["base_url"] = model.base_url.clone().into();
+            }
+            Ok(model.view())
         })
     }
 }
@@ -142,7 +154,7 @@ impl SettingsFile {
 pub(crate) fn get_model_settings(
     file: State<'_, SettingsFile>,
 ) -> Result<ModelSettings, StorageError> {
-    Ok(StoredModel::read(&file.document()?)?.view())
+    Ok(StoredModel::read_with_prefix(&file.document()?)?.view())
 }
 
 #[tauri::command]
@@ -187,7 +199,7 @@ mod tests {
         let before = fs::read(&path).unwrap();
         for invalid in [
             "ftp://example.com/v1",
-            "https://example.com",
+            "example.com/v1",
             "https://example.com/v1?key=sample",
             "https://user:password@example.com/v1",
             "https://example.com/v1#fragment",
@@ -196,6 +208,33 @@ mod tests {
         }
         assert!(file.write_model_field(field("apiKey", " ")).is_err());
         assert_eq!(fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn endpoint_prefix_preserves_authority_and_matches_only_complete_path_segments() {
+        for (input, expected) in [
+            ("https://chat/completions/", "https://chat/completions"),
+            ("http://[::1]:8080/", "http://[::1]:8080"),
+            (
+                "https://host/proxy%2Fv1/chat/completions/",
+                "https://host/proxy%2Fv1",
+            ),
+            (
+                "https://host/chat/completions-beta/",
+                "https://host/chat/completions-beta",
+            ),
+            (
+                "https://host/chat/completions/v1",
+                "https://host/chat/completions/v1",
+            ),
+            (
+                "https://host/chat/completions/chat/completions",
+                "https://host",
+            ),
+        ] {
+            assert_eq!(base_url(input).unwrap(), expected);
+            assert_eq!(base_url(expected).unwrap(), expected);
+        }
     }
 
     #[cfg(windows)]
