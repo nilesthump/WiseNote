@@ -10,7 +10,9 @@
 
 **#15 多凭据与选中配置** 由 [PR #22](https://github.com/nilesthump/WiseNote/pull/22) 交付，领取基线为 #13 的远端 main 合入提交 `9613b84`。本地通过 39 项前端测试、60 项 Rust 测试及 x64 NSIS 打包。双端点验收确认在途报告沿用原凭据，重启后新调用使用切换后的配置。[凭据验收](../26.12.1/evidence/credentials.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/22/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/22)
 
-#15 合入后领取 **#14 报告流式生成与纠错**。#12、#16 可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。
+**#14 报告流式生成与纠错** 由 [PR #23](https://github.com/nilesthump/WiseNote/pull/23) 交付，领取基线为 #15 的远端 main 合入提交 `db8a1b1`。本地通过 40 项前端测试和 69 项 Rust 测试。回环验收覆盖完整输入的 95% 与 100% 边界、跨轮累计三次网络重试、双窗共享任务，以及三个报告周期成功后各新增一个修订。[报告验收](../26.12.1/evidence/reports.md) · [必需检查](https://github.com/nilesthump/WiseNote/pull/23/checks) · [远端合入记录](https://github.com/nilesthump/WiseNote/pull/23)
+
+#14 合入后下一项为 **#12 侧栏露珠与桌面通知**。#16 语言包开发说明可独立领取。全部功能合入后领取 SHIP，验证覆盖升级并发布。
 
 ## 设计审核记录
 

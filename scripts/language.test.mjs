@@ -46,6 +46,22 @@ test("endpoint and discovery diagnostics retain their HTTP status in English and
   assert.equal(translateEndpointError(discovery), discovery);
 });
 
+test("report diagnostics retain both budget counts in the selected language", () => {
+  const overBudget =
+    "输入上下文过长，输入为 1010 tokens，超过有效输入上限 1000 tokens";
+  setLanguage("en");
+  assert.equal(
+    translateEndpointError(overBudget),
+    "The input contains 1010 tokens and exceeds the effective limit of 1000 tokens.",
+  );
+  assert.equal(
+    translateEndpointError("网络异常，已自动重试 3 次"),
+    "The network request failed after 3 automatic retries.",
+  );
+  setLanguage("zh-CN");
+  assert.equal(translateEndpointError(overBudget), overBudget);
+});
+
 async function changeEditorLanguage() {
   history.replaceState(null, "", "?view=new-schedule&title=新增日程");
   const { mockIPC, mockWindows } =

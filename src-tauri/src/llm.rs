@@ -1,4 +1,5 @@
 mod endpoint;
+mod stream;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +35,7 @@ impl LlmTransport {
         }
         let client = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
             .timeout(Duration::from_secs(180))
             .build()
             .map_err(|_| error("HTTP", "无法初始化模型连接"))?;
