@@ -7,7 +7,8 @@ export const english: Readonly<Record<string, string>> = {
   "智记 · WiseNote": "WiseNote",
   智记提示: "WiseNote notification",
   点击关闭提示: "Dismiss notification",
-  无法定位桌面主屏幕: "Could not locate the primary display",
+  无法定位主窗口所在的显示器:
+    "Could not locate the display containing the main window",
   "请在桌面应用中打开独立窗口。": "Open this window in the desktop app.",
   最小化: "Minimize",
   最大化: "Maximize",

@@ -1,6 +1,6 @@
 {
   "identifier": "main-window",
-  "description": "业务窗口的窗口控制、页面导航与主屏通知",
+  "description": "业务窗口的窗口控制、页面导航与桌面通知",
   "windows": ["main", "journal-*", "calendar-*", "page-*"],
   "permissions": [
     "core:webview:allow-create-webview-window",
@@ -11,8 +11,7 @@
     "core:window:allow-close",
     "core:window:allow-start-dragging",
     "core:window:allow-start-resize-dragging",
-    "core:window:allow-primary-monitor",
-    "core:window:allow-get-all-windows",
+    "core:window:allow-current-monitor",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

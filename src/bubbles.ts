@@ -1,27 +1,22 @@
-import { t } from "./i18n";
-import {
-  getAllWindows,
-  getCurrentWindow,
-  primaryMonitor,
-} from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
-  availableBubbleSlot,
   bindTaskBubble,
   bubbleFrame,
+  type BubbleMonitor,
 } from "./bubbleMotion";
+import { t } from "./i18n";
 
 type BubbleOptions = { rising?: boolean; signal?: AbortSignal };
 
-async function createBubbleWindow(text: string, options: BubbleOptions) {
-  const [windows, monitor] = await Promise.all([
-    getAllWindows(),
-    primaryMonitor(),
-  ]);
-  if (!monitor) throw new Error(t("无法定位桌面主屏幕"));
-  const slot = availableBubbleSlot(windows.map((win) => win.label));
-  const scale = monitor.scaleFactor;
-  const frame = bubbleFrame(monitor.workArea, scale, slot);
+async function createBubbleWindow(
+  label: string,
+  monitor: BubbleMonitor,
+  text: string,
+  options: BubbleOptions,
+) {
+  const frame = bubbleFrame(monitor);
   const params = new URLSearchParams({
     view: "bubble",
     text,
@@ -31,8 +26,12 @@ async function createBubbleWindow(text: string, options: BubbleOptions) {
     x: String(frame.x),
     start: String(frame.start),
     top: String(frame.top),
+    width: String(frame.width),
+    height: String(frame.height),
   });
-  const win = new WebviewWindow(`bubble-${slot}-${crypto.randomUUID()}`, {
+  if (options.signal) params.set("taskChannel", label);
+  const scale = monitor.scaleFactor;
+  const win = new WebviewWindow(label, {
     title: t("智记提示"),
     url: `index.html?${params}`,
     x: frame.x / scale,
@@ -59,18 +58,31 @@ async function createBubbleWindow(text: string, options: BubbleOptions) {
 }
 
 export async function showBubble(text: string, options: BubbleOptions = {}) {
+  const label = `bubble-${crypto.randomUUID()}`;
   let win: WebviewWindow | undefined;
   let dismissed = false;
-  const dismiss = () => {
-    dismissed = true;
-    // Click or expiry can already have destroyed this particular window.
-    void win?.close().catch(() => {});
-  };
-  // Bind before waiting for another window to release the shared placement lock.
-  if (options.signal) bindTaskBubble(options.signal, window, dismiss);
-  await navigator.locks.request("wisenote-desktop-bubbles", async () => {
+  const unbind =
+    options.signal &&
+    bindTaskBubble(options.signal, window, new BroadcastChannel(label), () => {
+      dismissed = true;
+      void win?.close().catch(() => {});
+    });
+  try {
     if (dismissed) return;
-    win = await createBubbleWindow(text, options);
-    if (dismissed) dismiss();
-  });
+    // currentMonitor() in the JS API omits the native command's window label.
+    const monitor = await invoke<BubbleMonitor | null>(
+      "plugin:window|current_monitor",
+      {
+        label: "main",
+      },
+    );
+    if (dismissed) return;
+    if (!monitor) throw new Error(t("无法定位主窗口所在的显示器"));
+    win = await createBubbleWindow(label, monitor, text, options);
+    // The task may have ended while Tauri was creating the hidden window.
+    if (dismissed) await win.close();
+  } catch (cause) {
+    unbind?.();
+    throw cause;
+  }
 }

@@ -1,9 +1,10 @@
 {
   "identifier": "desktop-bubble",
-  "description": "主屏气泡的定位、显示与关闭",
+  "description": "桌面气泡的定位、显示与关闭",
   "windows": ["bubble-*"],
   "permissions": [
     "core:window:allow-set-position",
+    "core:window:allow-set-size",
     "core:window:allow-show",
     "core:window:allow-close"
   ]
