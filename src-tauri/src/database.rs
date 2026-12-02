@@ -1,11 +1,10 @@
 use crate::models::StorageError;
 use chrono::{Datelike, NaiveDate};
-use rusqlite::{Connection, TransactionBehavior};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    sync::Mutex,
-};
+use rusqlite::{Connection, OpenFlags, TransactionBehavior};
+use std::path::Path;
+
+mod relocation;
+pub(crate) use relocation::Database;
 
 const INITIAL_SCHEMA: &str = "
     CREATE TABLE journal_entry (
@@ -108,45 +107,6 @@ impl From<rusqlite::Error> for StorageError {
     }
 }
 
-pub(crate) struct Database {
-    directory: PathBuf,
-    store: Mutex<Option<Store>>,
-}
-
-impl Database {
-    pub(crate) fn new(directory: PathBuf) -> Self {
-        Self {
-            directory,
-            store: Mutex::new(None),
-        }
-    }
-
-    fn open(&self) -> Result<Store, StorageError> {
-        fs::create_dir_all(&self.directory).map_err(|cause| StorageError {
-            affected_dates: None,
-            source: "filesystem".into(),
-            message: format!("创建本地数据目录失败：{cause}"),
-        })?;
-        Store::open(&self.directory.join("wisenote.sqlite3"))
-    }
-
-    pub(crate) fn with_store<T>(
-        &self,
-        operation: impl FnOnce(&mut Store) -> Result<T, StorageError>,
-    ) -> Result<T, StorageError> {
-        let mut guard = self.store.lock().expect("database lock poisoned");
-        let store = match guard.as_mut() {
-            Some(store) => store,
-            None => guard.insert(self.open()?),
-        };
-        operation(store)
-    }
-
-    pub(crate) fn initialize(&self) -> Result<(), StorageError> {
-        self.with_store(|_| Ok(()))
-    }
-}
-
 fn backup_before_upgrade(path: &Path, version: i64) -> Result<(), StorageError> {
     let backup = tempfile::Builder::new()
         .prefix(&format!("wisenote-v{version}-"))
@@ -201,11 +161,22 @@ impl Store {
         initialize(&mut connection, db_path)?;
         Ok(Self { connection })
     }
+
+    fn open_existing(path: &Path) -> Result<Self, StorageError> {
+        let mut connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        if version == 0 {
+            return Err(error("SQLite", "已有数据库缺少版本信息"));
+        }
+        initialize(&mut connection, path)?;
+        Ok(Self { connection })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn version_one_is_backed_up_with_committed_wal_data_before_migration() {

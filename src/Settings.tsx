@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DataDirectorySetting } from "./DataDirectorySetting";
 import { DewButton, DewContainer } from "./DewButton";
 import { Sidebar } from "./WindowShell";
 import { t } from "./i18n";
@@ -83,6 +84,7 @@ export function Settings({
       </header>
       {tab === "常规" ? (
         <fieldset disabled={busy}>
+          <DataDirectorySetting />
           <label>
             {t("界面语言")}
             <select

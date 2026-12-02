@@ -56,6 +56,10 @@ export interface ReportSnapshot {
   revision: number;
 }
 
+export interface DataDirectory {
+  path: string;
+}
+
 export interface Preferences {
   country: string;
   language: string;

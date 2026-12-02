@@ -54,6 +54,10 @@ impl StoredModel {
     }
 }
 
+pub(crate) fn validate_section(doc: &toml::Table) -> Result<(), StorageError> {
+    StoredModel::read(doc).map(|_| ())
+}
+
 pub(crate) struct ModelConfig {
     pub(crate) base_url: String,
     pub(crate) model: String,
@@ -198,6 +202,7 @@ mod tests {
     #[test]
     fn dpapi_key_round_trips_only_through_rust_and_recovers_after_corruption() {
         let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("settings.toml"), "").unwrap();
         let file = SettingsFile(dir.path().into());
         file.write_model_field(field("baseUrl", "http://localhost:8080/v1"))
             .unwrap();

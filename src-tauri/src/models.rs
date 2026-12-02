@@ -66,6 +66,11 @@ pub struct ReportSnapshot {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DataDirectory {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Preferences {
     pub country: String,
 
