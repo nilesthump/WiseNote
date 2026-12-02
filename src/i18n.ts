@@ -56,6 +56,21 @@ export const english: Readonly<Record<string, string>> = {
   所选报告周期尚未开始: "The selected report period has not started.",
   报告任务已中止: "Report generation was interrupted.",
   "模型未返回可用的 HTML 报告": "The model did not return readable HTML.",
+  "去掉 Markdown 围栏，直接返回 HTML":
+    "Remove the Markdown code fences and return the HTML directly.",
+  离线阅读器中没有可见正文:
+    "The report has no visible text in the offline reader.",
+  "报告内容不是完整的 HTML": "The report does not contain complete HTML.",
+  "网络异常，已自动重试 3 次":
+    "The network request failed after 3 automatic retries.",
+  "模型端点返回了无效 SSE 事件":
+    "The model endpoint sent an invalid SSE event.",
+  "模型输出已截断，请缩短素材或更换模型":
+    "The model output was truncated. Shorten the source material or switch models.",
+  模型端点过滤了输出: "The model endpoint filtered the output.",
+  "模型输出超过 256K tokens": "The model output exceeded 256K tokens.",
+  "输入上下文过长，输入为 {tokens} tokens，超过有效输入上限 {limit} tokens":
+    "The input contains {tokens} tokens and exceeds the effective limit of {limit} tokens.",
   日程详情: "Event details",
   "日程详情 · {name}": "Event details · {name}",
   年份: "Year",
@@ -169,6 +184,18 @@ export function t(key: string, values?: Record<string, string | number>) {
 
 export function translateEndpointError(message: string) {
   if (Object.hasOwn(messages, message)) return t(message);
+  const budget =
+    /^输入上下文过长，输入为 (\d+) tokens，超过有效输入上限 (\d+) tokens$/u.exec(
+      message,
+    );
+  if (budget)
+    return t(
+      "输入上下文过长，输入为 {tokens} tokens，超过有效输入上限 {limit} tokens",
+      {
+        tokens: budget[1],
+        limit: budget[2],
+      },
+    );
   const discovery = "获取模型列表失败，请填写模型名称。";
   const isDiscovery = message.startsWith(discovery);
   const reason = isDiscovery ? message.slice(discovery.length) : message;
