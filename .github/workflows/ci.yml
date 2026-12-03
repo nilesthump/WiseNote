@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 jobs:
-  validate:
-    name: windows-validation
+  build-upgrade:
+    name: Build and upgrade from 26.12.0
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -20,3 +20,30 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/validate-windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-installer
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+  validate:
+    name: windows-validation
+    needs: build-upgrade
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Require successful build and upgrade
+        if: needs.build-upgrade.result != 'success'
+        shell: pwsh
+        run: throw "The candidate must pass the build and upgrade checks."
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-installer
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis
+      - name: Install and repair the candidate in a fresh profile
+        shell: pwsh
+        run: ./scripts/test-installed-app.ps1 -FreshInstall

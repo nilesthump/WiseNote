@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-const [operation, path, day] = process.argv.slice(2);
+const [operation, path, day, cipherHash] = process.argv.slice(2);
 const db = new DatabaseSync(path, { readOnly: operation !== "seed" });
 try {
   if (operation === "seed") {
@@ -17,8 +18,13 @@ try {
       .all();
     assert.equal(profiles.length, 1);
     assert.equal(profiles[0].base_url, "https://example.test/v1");
-    assert.equal(profiles[0].model, "");
-    assert.equal(profiles[0].api_key_dpapi, null);
+    assert.equal(profiles[0].model, "ship-fixture");
+    assert.equal(
+      createHash("sha256")
+        .update(Buffer.from(profiles[0].api_key_dpapi, "base64"))
+        .digest("hex"),
+      cipherHash.toLowerCase(),
+    );
     assert.equal(profiles[0].selected, 1);
     assert.equal(
       db.prepare("SELECT name FROM schedule WHERE id = 1").get().name,
